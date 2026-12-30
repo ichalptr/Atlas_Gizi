@@ -1,0 +1,328 @@
+/* Side panel filters and reports */
+.planFilter {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+.planFilter > * {
+    flex: none;
+}
+.planFilter .sectionTitle,
+.planActions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 9px;
+    margin: 18px 16px 8px;
+}
+.planFilter h3 {
+    font-size: 14px;
+}
+.planFilter .groups {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px;
+    margin: 0 9px 12px;
+}
+.planFilter .groups button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    text-align: left;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 7px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: white;
+}
+.planFilter .groups button[aria-pressed='true'] {
+    background: #ecf1ff;
+    color: #253eab;
+    box-shadow: none;
+}
+.planFilter .groups button:enabled:hover {
+    background: #f1f4fb;
+}
+.planFilter .groups span:first-child {
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.planFilter .groups i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+.planFilter .groups b {
+    margin: 0;
+    font-size: 14px;
+    letter-spacing: -0.2px;
+    font-weight: 600;
+    text-align: right;
+}
+.planFilter .groups small {
+    font-size: 12px;
+    text-align: right;
+    color: #657288;
+}
+.planFilter .track {
+    height: 5px;
+    border-radius: 4px;
+    background: #e5e9f0;
+    overflow: hidden;
+}
+.planFilter .track span {
+    height: 100%;
+    display: block;
+    border-radius: 4px;
+}
+.planFilter .subtotal {
+    display: grid;
+    gap: 3px;
+    margin: 0 15px;
+    background: #f3f5fb;
+    border-radius: 11px;
+    padding: 13px 15px;
+}
+.subtotal span,
+.subtotal small {
+    font-size: 12px;
+    color: #536077;
+}
+.subtotal strong {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+}
+.planActions {
+    margin: 11px 16px;
+}
+.planActions button,
+.planFilter .shortcuts button {
+    color: #354bbb;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+}
+.planFilter .shortcuts {
+    margin: 0 16px 12px;
+}
+.planFilter .shortcuts button {
+    width: 100%;
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    height: 34px;
+}
+.reportEmpty {
+    padding: 16px;
+    text-align: center;
+    color: var(--muted);
+}
+
+@media (max-height: 700px) {
+    .planFilter .groups button {
+        padding: 7px 12px;
+        row-gap: 4px;
+    }
+    .planFilter .sectionTitle {
+        margin-top: 12px;
+    }
+}
+.budgetViews,
+.shippingFilter {
+    display: flex;
+    padding: 3px;
+    gap: 3px;
+    margin: 12px 15px 0;
+    border-radius: 10px;
+    background: #f0f3f9;
+}
+.budgetViews button,
+.shippingFilter button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 6px;
+    min-height: 32px;
+    font-weight: 500;
+    color: #475676;
+    font-size: 13px;
+    border-radius: 8px;
+}
+.budgetViews button:hover,
+.shippingFilter button:hover {
+    background: #f9fbff;
+}
+.budgetViews [aria-pressed='true'],
+.shippingFilter [aria-pressed='true'] {
+    background: white;
+    color: #3249c2;
+    box-shadow: 0 1px 4px #34437426;
+}
+.freight .sectionTitle .link,
+.islandFreight {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 13px;
+}
+.freight .subtotal {
+    background: #edf1ff;
+}
+.freight .subtotal strong {
+    color: #293ea4;
+    overflow-wrap: anywhere;
+}
+.freightFacts,
+.freightRows {
+    margin: 12px 16px;
+    font-size: 13px;
+}
+.freightFacts > div,
+.freightRows > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+}
+.freightFacts span,
+.freightRows small {
+    color: #5b6a81;
+}
+.freightRows small {
+    display: block;
+    font-size: 12px;
+    margin-top: 4px;
+}
+.freightRows > div {
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+}
+.freightRows b {
+    text-align: right;
+    white-space: nowrap;
+}
+.freightRows .unpriced,
+.studio .record .unpriced {
+    color: #955308;
+}
+.freight .islandFreight {
+    margin: 16px;
+}
+.shippingFilter button {
+    font-size: 12px;
+}
+
+.studyLinks .link,
+.reportLinks .link {
+    font-size: 14px;
+}
+dialog.toolSheet[open] {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: 0;
+    width: min(650px, 100vw);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    background: white;
+    color: #17263e;
+    border: 0;
+    box-shadow: -4px 0 32px #0f274229;
+    overflow: hidden;
+}
+dialog.toolSheet.large[open] {
+    width: min(1000px, 100vw);
+}
+.toolSheet::backdrop {
+    background: #10254440;
+}
+.toolContent {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+.toolHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px 12px 20px;
+    border-bottom: 1px solid #dee4ee;
+    flex: none;
+}
+.toolHeader h2 {
+    font-weight: 600;
+    margin: 0 auto 0 0;
+    font-size: 17px;
+    line-height: 1.35;
+}
+.toolHeader button {
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+}
+.toolHeader button:hover {
+    background: #f0f3f8;
+}
+.toolSheet iframe {
+    display: block;
+    flex: 1;
+    width: 100%;
+    border: 0;
+    min-height: 0;
+}
+.toolSheet p[role='status'] {
+    padding: 24px;
+    color: #536077;
+    font-size: 14px;
+}
+@media (max-width: 390px) {
+    .budgetViews button {
+        font-size: 12px;
+        gap: 4px;
+    }
+    .freightRows > div {
+        flex-wrap: wrap;
+    }
+}
+.studio .recordAmount {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #596881;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.studio .recordAmount strong {
+    font-size: 12px;
+}
+.studio .directoryViews [role='tablist'] {
+    width: 100%;
+    gap: 0;
+}
+.studio .directoryViews [role='tab'] {
+    flex: 1;
+    justify-content: center;
+}
+.studio .record .line {
+    flex-wrap: wrap;
+    row-gap: 3px;
+}
+.studio .record .line strong {
+    overflow-wrap: anywhere;
+}
+.studio .mapInspector .sharedSite {
+    background: #eaf5f0;
+    color: #095943;
+}

@@ -1,0 +1,60 @@
+
+#planLibrary {display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+#backToPlan {display:inline-flex;align-items:center;color:white;padding:0 14px;gap:8px;align-self:stretch;white-space:nowrap;font-size:14px;text-decoration:none;}
+#backToPlan:hover,#backToPlan:focus-visible {background:#393939;color:#fff}
+#startup>span {position:absolute;top:calc(50% + 38px);font:14px AtlasUI,sans-serif;color:#525252}
+#planForm .fld {margin:16px 0}
+#planForm .plan-error {color:#a2191f;max-width:44ch}
+#planForm .plan-error:empty {display:none}
+@media(max-width:900px){#backToPlan span,#planLibrary span{display:none}#backToPlan,#planLibrary{width:40px;justify-content:center;padding:0}}
+@media(max-width:480px){.appbar .shell-region{display:none!important}}
+
+
+.fp-marker.fp-context {font-size:11px!important;line-height:18px!important;box-shadow:none!important;border:1.5px solid #fff!important}
+
+/* An individual tool in the Atlas side panel. The React workspace owns navigation. */
+html[data-panel] {
+ --rail:0px;--top:0px;--foot:0px;--pad:16px;
+ --accent:#4453ce;--press:#3442ab;--ink:#15263e;--muted:#596984;
+ --line:#dfe5ef;--field:#f4f6fa;--hover:#f5f7fb;--selected:#eef1ff;
+}
+html[data-panel] body {background:white;color:var(--ink)}
+html[data-panel] :is(.appbar,.headline,.skip,#shellMenu,#mainNav) {display:none!important}
+html[data-panel] .app {padding:0}
+html[data-panel] :is(.panel,.card) {border:0;box-shadow:none;background:white}
+html[data-panel] body:not([data-view=map]) #main {padding:0 0 16px}
+html[data-panel] .freightOnly #budgetResult > :not(.freight-panel) {display:none}
+html[data-panel] #dlg {
+ --gutter:clamp(14px,3vw,22px);inset:0;margin:0;padding:0;
+ width:100%!important;max-width:none!important;height:100dvh;max-height:100dvh;
+ background:white;color:var(--ink);overflow-y:auto;scrollbar-width:thin;
+}
+html[data-panel] #dlg::backdrop {background:white}
+html[data-panel] #dlg .modal-head {background:white;padding:16px var(--gutter);border:0}
+html[data-panel] #dlg .modal-head h2 {font-size:18px;font-weight:600}
+html[data-panel] #dlg .modal-head .close {display:none}
+html[data-panel] #dlg :is(.capacity-note,.notice,.priority-info,.fieldlist>div,.weight-preview,.weight-presets,.remote-delay,.remote-stats,.close-pair,.coincident){border-radius:9px}
+html[data-panel] :is(#main,#dlg) :is(input:not([type=radio],[type=checkbox]),select,textarea) {
+ border:1px solid var(--line);border-radius:8px;background-color:var(--field);color:var(--ink);font-size:14px;
+}
+html[data-panel] #dlg .modal-actions {gap:8px;padding:12px var(--gutter);background:white;border-top:1px solid var(--line)}
+html[data-panel] #dlg .modal-actions button {border-radius:9px;min-height:40px;height:auto;justify-content:center;font-weight:500}
+html[data-panel] :is(#main,#dlg) .primary {background:var(--accent);color:white}
+html[data-panel] #dlg .modal-actions .ghost {background:#eef1fa;color:#2c3f93}
+html[data-panel] :is(#main,#dlg) :is(button.smallbtn,button.action) {color:var(--accent);border-radius:7px}
+html[data-panel] :is(#main,#dlg) th {background:#f0f3fa;color:#455675}
+html[data-panel] #main .freight-panel {padding:16px}
+html[data-panel] :is(#main,#dlg) .area-scroll {overflow:auto}
+html[data-panel] body:has(#dlg[open]) .app {visibility:hidden}
+html[data-panel] [data-view=map] :is(#metrics, #bar .area, .mapTools .mode, #recommendMap, .dir-footer) {display:none!important}
+html[data-panel] [data-view=map] #bar {padding:12px;min-height:0}
+html[data-panel] [data-view=map] #bar .filters {margin:0}
+html[data-panel] [data-view=map] #search {border:none;background:transparent}
+html[data-panel] .toolHasList #dlg .modal-head {padding-right:55px}
+html[data-panel] .toolHasList #dlg .modal-head .close {display:grid}
+html[data-panel] #dlg .modal-body:has(#freightForm) #modalTitle {display:none}
+html[data-panel] #dlg .modal-body:has(#freightForm) .modal-head {padding-bottom:0;margin-bottom:6px}
+html[data-panel] #dlg .modal-body:has(#freightForm) .modal-head small {color:#425276}
+html[data-panel] #main .area-scroll {max-height:60dvh}
+/* Keep the archived experiments out of embedded tools and the alternate map. */
+#recommendMap, #budgetGaps, .transfer-card, .supply-options [id$="Audit"], .supply-options [id$="Gap"] { display:none!important; }

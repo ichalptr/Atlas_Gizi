@@ -1,0 +1,330 @@
+.studio .openLocations {
+    background: #fff;
+    box-shadow: var(--float);
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 500;
+    height: 40px;
+    padding: 0 14px;
+    color: var(--ink);
+    justify-content: center;
+}
+.studio .openLocations:hover {
+    color: var(--blue);
+    background: #f3f6ff;
+}
+@container map-canvas (max-width:685px) {
+    .studio .openLocations {
+        width: 38px;
+        padding: 0;
+    }
+    .studio .openLocations span {
+        display: none;
+    }
+}
+@container map-canvas (max-width:435px) {
+    .studio .openLocations,
+    .studio .layers,
+    .studio .expandMap,
+    .studio .locate {
+        padding: 0;
+        width: 32px;
+    }
+    .studio .segment svg {
+        display: none;
+    }
+    .studio .viewTools,
+    .studio .modeTools,
+    .studio .mapTop {
+        gap: 4px;
+    }
+}
+@container map-canvas (max-width:329px) {
+    .studio .mapTop {
+        flex-wrap: wrap;
+    }
+    .studio .viewTools {
+        margin-left: auto;
+    }
+    .studio .layerList {
+        top: 102px;
+    }
+}
+dialog.locationTable[open] {
+    position: fixed;
+    inset: auto 16px 16px;
+    margin: 0;
+    width: calc(100% - 32px);
+    max-width: none;
+    height: clamp(305px, 47dvh, 620px);
+    max-height: calc(100dvh - 32px);
+    border: 1px solid #dce3f0;
+    border-radius: 16px;
+    background: white;
+    color: var(--ink);
+    padding: 0;
+    box-shadow: 0 12px 55px #192b5429;
+    overflow: hidden;
+}
+dialog.locationTable.full[open] {
+    height: calc(100dvh - 32px);
+}
+dialog.locationTable::backdrop {
+    background: rgb(19 38 67 / 22%);
+}
+.locationTable .tableSheet {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+}
+.locationTable header,
+.locationTable footer,
+.locationTable h2,
+.tableCommands,
+.locationTable footer div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.locationTable header,
+.locationTable footer {
+    flex: none;
+    justify-content: space-between;
+    padding: 12px 18px;
+}
+.locationTable h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+}
+.locationTable h2 svg {
+    color: var(--blue);
+}
+.locationTable h2 small {
+    font-size: 12px;
+    color: var(--blue);
+    padding: 4px 7px;
+    background: #eef2ff;
+    border-radius: 6px;
+}
+.locationTable .tableSearch {
+    margin-left: auto;
+    border-radius: 9px;
+    border: 1px solid #dce3f1;
+    display: flex;
+    align-items: center;
+    padding: 0 11px;
+    gap: 9px;
+    background: #f6f8fc;
+    color: #617089;
+}
+.locationTable .tableSearch:focus-within {
+    border-color: var(--blue);
+}
+.locationTable .tableSearch input {
+    color: var(--ink);
+    outline: none;
+    border: none;
+    background: none;
+    width: min(28vw, 310px);
+    font-size: 13px;
+    height: 34px;
+}
+.locationTable .tableCommands {
+    gap: 4px;
+}
+.locationTable button {
+    font-size: 13px;
+    cursor: pointer;
+}
+.locationTable :is(.tableCommands, footer) button,
+.locationTable .tableFocus {
+    color: #475779;
+    min-width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    padding: 0 8px;
+    justify-content: center;
+}
+.locationTable button:hover:not(:disabled) {
+    color: var(--blue);
+    background: #edf1ff;
+}
+.locationTable .tableBody {
+    overflow: auto;
+    overscroll-behavior: contain;
+    flex: 1;
+    min-height: 0;
+    scrollbar-width: thin;
+}
+.locationTable table {
+    width: 100%;
+    font-size: 13px;
+    text-align: left;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+.locationTable :is(th, td) {
+    white-space: nowrap;
+    padding: 9px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+}
+.locationTable :is(th, td):first-child {
+    padding-left: 20px;
+    min-width: 235px;
+}
+.locationTable :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    text-align: right;
+    padding-right: 16px;
+    background: #fff;
+}
+.locationTable th {
+    font-size: 12px;
+    color: #445370;
+    font-weight: 600;
+    top: 0;
+    position: sticky;
+    z-index: 1;
+}
+.locationTable th,
+.locationTable th:last-child {
+    background: #f0f4fa;
+}
+.locationTable th:last-child {
+    z-index: 2;
+}
+.locationTable td:first-child button {
+    text-align: left;
+    display: block;
+    max-width: clamp(260px, 31vw, 600px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #334ab6;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.locationTable td:first-child small {
+    font-size: 12px;
+    display: block;
+    color: #606f88;
+    margin-top: 3px;
+}
+.locationTable td i {
+    width: 7px;
+    height: 7px;
+    display: inline-block;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+.locationTable tr:is(:hover, .current) td {
+    background: #f1f4ff;
+}
+.locationTable .tableFocus {
+    background: #f5f7ff;
+    border: 1px solid #dce3f6;
+    color: #4156bf;
+}
+.locationTable .noResults {
+    padding: 24px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+}
+.locationTable footer {
+    border-top: 1px solid var(--line);
+    padding-block: 7px;
+    color: #56647e;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.locationTable footer div {
+    white-space: nowrap;
+}
+.locationTable button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+@media (max-width: 680px) {
+    dialog.locationTable[open] {
+        inset: auto 6px 6px;
+        width: calc(100% - 12px);
+        height: 65dvh;
+        max-height: calc(100dvh - 12px);
+    }
+    dialog.locationTable.full[open] {
+        height: calc(100dvh - 12px);
+    }
+    .locationTable header {
+        padding: 9px 12px;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .locationTable h2 {
+        gap: 6px;
+        font-size: 14px;
+    }
+    .locationTable .tableSearch {
+        order: 3;
+        width: 100%;
+    }
+    .locationTable .tableSearch input {
+        flex: 1;
+    }
+    .locationTable .tableCommands span {
+        display: none;
+    }
+    .locationTable footer {
+        padding-inline: 10px;
+    }
+    .locationTable footer div {
+        gap: 3px;
+    }
+    .locationTable footer > span {
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+    .locationTable :is(th, td):first-child {
+        padding-left: 12px;
+        min-width: 190px;
+    }
+    .locationTable td:first-child button {
+        max-width: 49vw;
+    }
+    .locationTable :is(th, td):last-child {
+        padding-right: 9px;
+        padding-left: 7px;
+    }
+}
+.omittedSchools {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+    text-align: left;
+    color: var(--ink);
+    font-size: 13px;
+    margin: 8px auto;
+    width: fit-content;
+    max-width: 100%;
+    line-height: 1.45;
+}
+.omittedSchools a {
+    color: var(--blue);
+    text-decoration: none;
+}
+.omittedSchools a:hover {
+    text-decoration: underline;
+}
+.omittedSchools small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+}
