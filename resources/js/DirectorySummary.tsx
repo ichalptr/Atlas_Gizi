@@ -35,7 +35,8 @@ export function DirectorySummary({
     } else if (tab === 1) {
         stats = [
             ['Sekolah', fmt(schools.length)],
-            ['Murid', fmt(sum(schools, (s) => s.students))],
+            ['Murid sasaran', fmt(sum(schools, (s) => s.students))],
+            ['Proyeksi garis lurus', fmt(schools.filter((s)=>s.estimatedAccess).length)+' SD'],
             ['Data murid tersedia', fmt(schools.filter((s) => !s.estimated).length) + ' SD'],
             ['Estimasi murid', fmt(schools.filter((s) => s.estimated).length) + ' SD'],
         ];
@@ -52,7 +53,7 @@ export function DirectorySummary({
                 color: colors.sat,
             },
             {
-                label: 'Perlu verifikasi',
+                label: 'Belum dialokasikan',
                 n: schools.filter((s) => s.status === 'check').length,
                 color: colors.check,
             },

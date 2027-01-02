@@ -32,17 +32,18 @@
         back.href = path();
     };
     $('planLibrary').before(back);
-    const current = workspace.plans.find((p) => p.id === workspace.id);
+
     const settings = () => ({
         sat: budgetOptions.sat,
         hub: budgetOptions.hub,
+        economy: workspace.settings.economy,
         depot: savedPrice(depotPriceKey, null),
-        rates: budgetOptions.rates,
-        log: budgetOptions.log,
+        rates: budgetOptions.rates.map(r => ({ ...r, log: automaticFreight(r.log) })),
+        log: automaticFreight(budgetOptions.log),
         profile: profileName(weights),
         ...(profileName(weights) === 'Kustom' ? { custom: weights } : {}),
-        config: Object.fromEntries(Object.keys(regionDefaults).map((k) => [k, d.config[k]])),
-        transfers: run.execution.transfers.filter((t) => t.active).map((t) => t.key),
+        config: networkConfig(d.config),
+        transfers: networkEditor ? [] : run.execution.transfers.filter((t) => t.active).map((t) => t.key),
     });
     let saved = JSON.stringify(settings());
     const changed = () => JSON.stringify(settings()) !== saved;
@@ -54,43 +55,21 @@
     });
     $('planLibrary').onclick = () => {
         openModal(
-            'Rencana aktif · ' + esc(current.name),
-            'Rencana tersimpan',
-            '<form id="planForm"><label class="fld">Buka rencana<select id="planChoice">' +
-                workspace.plans
-                    .map(
-                        (p) =>
-                            '<option value="' +
-                            p.id +
-                            '" ' +
-                            (p.id === workspace.id ? 'selected' : '') +
-                            '>' +
-                            esc(p.name) +
-                            '</option>',
-                    )
-                    .join('') +
-                '</select></label><label class="fld">Nama rencana baru<input type="text" name="name" maxlength="80" required></label>' +
-                '<p class="details">' +
-                (changed() ? 'Ada perubahan yang belum disimpan. ' : '') +
-                'Salinan mencakup seluruh NTT.</p>' +
-                '<p class="plan-error" role="alert"></p><div class="modal-actions"><button class="ghost" data-close type="button">Batal</button>' +
-                '<button class="primary" type="submit">Simpan salinan</button></div></form>',
+            'Seluruh Nusa Tenggara Timur',
+            'Terapkan perubahan?',
+            '<form id="planForm"><p class="details">Atlas akan menghitung ulang lokasi dan biaya untuk 22 kabupaten/kota.' +
+                (!workspace.network ? ' Rencana baru menggunakan moda otomatis dan batas jaringan saat ini.' : '') +
+                (settings().transfers.length ? ' Pengalihan manual dari simulasi lama tidak disertakan.' : '') +
+                '</p><p class="plan-error" role="alert"></p><div class="modal-actions">' +
+                '<button class="ghost" data-close type="button">Batalkan perubahan</button>' +
+                '<button class="primary" type="submit">Terapkan &amp; hitung ulang</button></div></form>',
         );
         const form = $('planForm');
-        if (embedded) {
-            $('planChoice').closest('label').remove();
-            form.querySelector('[data-close]').textContent = 'Batalkan perubahan';
-        }
-        form.elements.name.value = 'Rencana ' + (workspace.plans.length + 1);
-        if (!embedded)
-            $('planChoice').onchange = (e) => {
-                location.href = '/kajian/' + nav[page] + '?plan=' + e.target.value;
-            };
         form.onsubmit = async (e) => {
             e.preventDefault();
             const submit = form.querySelector('[type=submit]'),
                 msg = form.querySelector('[role=alert]');
-            const payload = { name: form.elements.name.value.trim(), ...settings() };
+            const payload = { ...settings(), name: 'Optimasi NTT · ' + profileName(weights), transfers: [] };
             submit.disabled = true;
             submit.textContent = 'Menghitung…';
             msg.textContent = '';
@@ -119,7 +98,7 @@
             } catch (error) {
                 msg.textContent = error.message;
                 submit.disabled = false;
-                submit.textContent = 'Simpan salinan';
+                submit.textContent = 'Terapkan & hitung ulang';
             }
         };
     };
@@ -135,7 +114,9 @@
         akses: inspectSchoolAccess,
         jarak: showClosePairs,
         pasokan: openCentrals,
-        tarif: () => $('editFreight')?.click(),
+        tarif: () => networkEditor
+            ? networkTariff(geoKab, geoKec, budgetOptions, (next) => { budgetOptions = next; })
+            : $('editFreight')?.click(),
         hub: gapList,
         konsolidasi: directList,
     };

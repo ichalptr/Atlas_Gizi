@@ -42,7 +42,15 @@ async function test() {
     );
     let b;
     try {
-        b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+        if (process.argv.includes('--browser-suite')) {
+            for (const file of ['service-network', 'interface', 'measure']) {
+                execFileSync(process.execPath, [path.join(__dirname, file + '.cjs')], {
+                    env: { ...env, ATLAS_TEST_PORT: addr.split(':')[1] }, stdio: 'inherit', windowsHide: true,
+                });
+            }
+            return;
+        }
+        b = await chromium.launch({ channel: process.env.ATLAS_BROWSER, args: ['--enable-unsafe-swiftshader'] });
         const p = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
         const errors = [];
         p.on('pageerror', (e) => {
@@ -61,6 +69,11 @@ async function test() {
             '123456',
             'test DB not isolated',
         );
+        if (process.argv.includes('--review')) {
+            await require('./review.cjs')(p, root);
+            assert.deepEqual(errors, []);
+            return;
+        }
         await p.fill('#areaPrice', '975');
         await p.fill('#fWeight', '11.5');
         await p.locator('#freightForm').evaluate((f) => f.requestSubmit());
@@ -70,7 +83,8 @@ async function test() {
         await p.locator('#weightForm input').first().fill('72');
         await p.locator('#weightForm').evaluate((f) => f.requestSubmit());
         await p.locator('#regionalParams').evaluate((b) => b.click());
-        await p.fill('[name=centralCapacity]', '2750');
+        assert.deepEqual(await p.locator('[name=centralCapacity] option').evaluateAll(items=>items.map(o=>o.value)), ['2500','3000']);
+        await p.selectOption('[name=centralCapacity]', '3000');
         await p.locator('#nttForm').evaluate((f) => f.requestSubmit());
         await p.locator('#planLibrary').click();
         const result = p.waitForResponse(
@@ -88,27 +102,25 @@ async function test() {
         assert.deepEqual(plan.weights, [72, 33, 33]);
         assert.equal(plan.settings.rates[0].log.kgPer100, 11.5);
         assert.equal(plan.settings.rates[0].district, 'Kupang Timur');
-        assert.equal(plan.units.find((u) => !u.proposed).capacity, 2750);
+        assert.equal(plan.settings.config.centralCapacity, 3000);
+        assert.ok(plan.units.every(u=>u.capacity === 2500));
         assert.ok(plan.list.some((r) => r.kec === 'Kupang Timur' && r.price === 975));
         const audit = require('../planner/source/status.json');
         assert.equal(plan.schools.length, audit.summary.active);
         assert.deepEqual(plan.schools.map(s=>s.id).sort(), audit.active);
         assert.deepEqual(plan.verification, audit.summary);
-        await p.goto(root + '/kajian/peta?plan=' + id);
-        await p.waitForSelector('#planUntil');
+        await p.goto(root + '/kajian/bobot?panel=1&plan=' + id);
+        await p.waitForSelector('#weightForm');
         const rows = await p.evaluate(() =>
-            resultMap.items.map(({ row: r }) => [
-                r.code,
-                r.n,
-                r.phase,
-                r.rate.price,
-                r.rate.monthly ?? null,
-            ]),
+            workspace.network.sites.map(r => [r.code, r.pupils, r.phase, r.price, r.monthly]),
         );
         assert.deepEqual(
             rows,
             plan.list.map((r) => [r.code, r.pupils, r.phase, r.price, r.monthly]),
         );
+        const preview = await p.evaluate(() => rankNetwork(priorityBase(networkPriorityRows()), weights)
+            .map(p => [p.r.code, p.rank, p.level, p.score]));
+        assert.deepEqual(preview, plan.list.map(r => [r.code, r.rank, r.level, r.score]));
         console.log('Matched', rows.length, 'sites, pupils, phases, investment and monthly logistics');
         await p.goto(root + '/peta?plan=' + id);
         await p.locator('.configure').click();
@@ -132,15 +144,21 @@ async function test() {
         const tariff = p.frameLocator('.toolSheet iframe');
         await tariff.locator('#f-road').fill('475000');
         await tariff.locator('#freightForm').evaluate((f) => f.requestSubmit());
-        await tariff.locator('#planForm [name=name]').fill('Tarif Kupang Timur');
+        await tariff.locator('#planForm').waitFor();
+        assert.equal(await tariff.locator('#planChoice,#planForm [name=name]').count(), 0);
         await tariff.locator('#planForm button[type=submit]').click();
         await p.waitForURL(
             (u) => u.pathname === '/anggaran' && u.searchParams.get('plan') === String(id + 2),
         );
         const updated = await (await p.request.get(root + '/plans/' + (id + 2))).json();
-        assert.equal(updated.list.find((r) => r.code === 'K152').monthly, 1900000);
+        const local = updated.list.filter(r=>r.type==='sat' && r.kec==='Kupang Timur');
+        assert.ok(local.length && local.every(r=>r.monthly===1900000));
+        assert.ok(updated.list.filter(r=>r.type==='sat' && r.kec!=='Kupang Timur' && !r.water).every(r=>r.monthly===2000000));
         assert.equal(await p.locator('[aria-label="Kecamatan"]').inputValue(), 'Kupang Timur');
         await p.locator('.freight').waitFor();
+        await p.goto(root + '/peta');
+        await p.locator('.mapTotals .metric-check').waitFor();
+        assert.equal(await p.locator('#app').evaluate(el => JSON.parse(el.dataset.page).props.id), id + 2);
         console.log('Monthly freight updated in a separate plan within Anggaran');
         assert.deepEqual(errors, []);
     } finally {

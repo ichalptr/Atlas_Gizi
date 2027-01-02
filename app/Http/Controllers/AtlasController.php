@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Http\Requests\PlanRequest;
+use App\Support\AtlasPlans;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -12,21 +13,17 @@ class AtlasController extends Controller
 {
     public function index(Request $request, string $section)
     {
-        $plans = DB::table('atlas_plans')->orderByDesc('id')->get(['id','name']);
-        $id = $request->integer('plan') ?: $plans->last()?->id;
-        abort_unless($plans->contains('id', $id), 404);
-        return Inertia::render('Atlas', ['section'=>$section,'plans'=>$plans,'id'=>$id]);
+        $primaryId = AtlasPlans::primaryId();
+        $id = $request->integer('plan') ?: $primaryId;
+        if ($id !== $primaryId) {
+            abort_unless(DB::table('atlas_plans')->where('id', $id)->exists(), 404);
+        }
+        return Inertia::render('Atlas', compact('section', 'id', 'primaryId'));
     }
 
     public function payload(int $plan)
     {
-        $json = DB::table('atlas_plans')->where('id', $plan)->value('payload');
-        abort_unless($json, 404);
-        // Keep the original immutable. Projections are prepared offline for the exact snapshot.
-        $projection = storage_path('app/private/verified-v2/'.hash('sha256', $json).'.json');
-        if (!request()->boolean('original') && is_file($projection)) {
-            $json = file_get_contents($projection);
-        }
+        $json = AtlasPlans::payload($plan, request()->boolean('original'));
         return response($json, 200, ['Content-Type'=>'application/json','Cache-Control'=>'private, no-cache'])
             ->setEtag(hash('sha256', $json));
     }

@@ -1,8 +1,31 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const data = require('../storage/app/default.json');
 const status = require('./source/status.json');
+const chooseShared = new Function(
+    require('node:fs').readFileSync(require.resolve('./source/shared-sites.js'), 'utf8') +
+        '\nreturn chooseSharedSites;',
+)();
+test('Dua gabungan terpisah bisa lebih hemat daripada opsi tunggal terbesar', () => {
+    const supplier = { spare: 0 };
+    const rows = ['A', 'B', 'C', 'D'].map(code => ({ code }));
+    const pair = (i, j, saving) => ({
+        rows: [rows[i], rows[j]], keep: rows[i], supplier, extra: 0, saving, worst: 15, mean: 12,
+    });
+    const result = chooseShared([pair(1, 2, 950), pair(0, 1, 900), pair(2, 3, 900)]);
+    assert.equal(result.previous, 950);
+    assert.equal(result.selected.reduce((s, o) => s + o.saving, 0), 1800);
+    assert.equal(new Set(result.selected.flatMap(o => o.rows)).size, 4);
+});
+test('Dua kelompok berbeda tidak bisa memakai sisa kapasitas yang sama', () => {
+    const supplier = { spare: 300 };
+    const group = (saving, extra) => ({
+        rows: [{}, {}], supplier, extra, saving, worst: 12, mean: 8,
+    });
+    const choices = chooseShared([group(950, 210), group(900, 150), group(850, 140)]);
+    assert.deepEqual(choices.selected.map(o => o.extra), [150, 140]);
+    assert.equal(choices.bounded, 0);
+});
 test('Status per NPSN mendahului perbedaan direktori dan riwayat survei', () => {
     const { schools } = require('./source/enrollment.cjs').sourceData();
     assert.equal(status.summary.checked, schools.length);
@@ -27,7 +50,7 @@ test('Status per NPSN mendahului perbedaan direktori dan riwayat survei', () => 
     assert.ok(!data.units.some((u) => u.code === 'B7'));
 });
 const run = (options) => {
-    const child = spawnSync(process.execPath, [require.resolve('./generate.cjs'), '--json'], {
+    const child = spawnSync(process.execPath, [require.resolve('./generate.cjs'), '--legacy-json'], {
         input: JSON.stringify(options),
         encoding: 'utf8',
         maxBuffer: 16 * 1024 ** 2,
@@ -36,6 +59,8 @@ const run = (options) => {
     assert.equal(child.status, 0, child.stderr);
     return JSON.parse(child.stdout);
 };
+// Regression fixture for replays of the archived transfer model.
+const data = run({});
 function validate(plan) {
     assert.equal(plan.schools.length, status.summary.active);
     assert.deepEqual(plan.schools.map((s) => s.id).sort(), status.active);
@@ -59,8 +84,20 @@ function validate(plan) {
     const shared = plan.list.filter((x) => x.shared);
     const origins = shared.flatMap((r) => r.shared.codes);
     assert.equal(origins.length, new Set(origins).size);
+    assert.equal(plan.optimization.original - plan.totals.sat, origins.length - shared.length);
+    assert.equal(plan.optimization.saving, shared.reduce((n, r) => n + r.shared.saving, 0));
+    assert(plan.optimization.saving >= plan.optimization.previous);
     for (const r of shared) {
         assert(r.shared.saving > 0);
+        const inputs = r.shared.origins;
+        assert.equal(inputs.reduce((n, o) => n + o.pupils, 0), r.pupils);
+        assert.equal(inputs.reduce((n, o) => n + o.price, 0), r.price + r.shared.saving);
+        assert.deepEqual(inputs.map(o => o.code), r.shared.codes);
+        assert(plan.units.find(u => u.code === r.source).satellites.includes(r.code));
+        if (inputs.some(o => o.source !== r.source)) {
+            assert(!plan.units.find(u => u.code === r.source).proposed);
+            assert.match(r.access, /terhubung/);
+        }
         assert.equal(r.type, 'sat');
         assert.ok(r.sourceDistance <= (plan.settings.config?.supplyMax ?? 40));
         assert.equal(
@@ -87,11 +124,11 @@ function validate(plan) {
 test('Proyeksi NTT menggabungkan pasangan yang terhubung jalan', () => {
     validate(data);
     assert.deepEqual(data.totals, {
-        sat: 1086,
+        sat: 1072,
         sppg: 5,
         sd: 3135,
         pupils: 316805,
-        cost: 989400,
+        cost: 976800,
     });
 });
 test('Pengalihan gabungan B3 dan B5 menjaga cakupan', () => {
@@ -110,7 +147,7 @@ test('Pengalihan gabungan B3 dan B5 menjaga cakupan', () => {
         transfers.join('|').split('|').sort(),
     );
     assert.ok(alt.list.filter((r) => r.transfer).every((r) => r.price === 0));
-    assert.deepEqual(alt.totals, { sat: 1084, sppg: 4, sd: 3135, pupils: 316805, cost: 985200 });
+    assert.deepEqual(alt.totals, { sat: 1070, sppg: 4, sd: 3135, pupils: 316805, cost: 972600 });
     assert.deepEqual(
         alt.audit
             .filter((x) => x.active)
@@ -131,11 +168,14 @@ test('Wundut dan Loku Lalang berbagi satu titik, akses S74 tetap perlu verifikas
     assert.equal(pair.pupils, 132);
     assert.equal(pair.source, 'S74');
     assert.equal(pair.monthly, null);
-    assert.equal(data.list.filter((x) => x.shared).length, 53);
+    assert.equal(data.list.filter((x) => x.shared).length, 66);
+    assert(data.list.some((x) => x.shared?.codes.length === 3));
+    assert.equal(data.optimization.previousCount, 1086);
+    assert.equal(data.optimization.saving - data.optimization.previous, 12600);
     assert.deepEqual(pair.shared.codes.slice().sort(), ['K1321', 'K1373']);
     assert.equal(data.list.filter((r) => pair.shared.codes.includes(r.code)).length, 1);
 });
-test('Tidak ada kehilangan cakupan atau pengalihan beban SPPG', () => {
+test('Cakupan tetap dan perpindahan pasok hanya memakai sisa kapasitas', () => {
     const old = run({ config: { sharedSites: false } });
     assert.deepEqual(old.totals, {
         sat: 1139,
@@ -145,17 +185,34 @@ test('Tidak ada kehilangan cakupan atau pengalihan beban SPPG', () => {
         cost: 1037100,
     });
     assert.deepEqual(
-        old.units.map((u) => [u.code, u.used, u.direct]),
-        data.units.map((u) => [u.code, u.used, u.direct]),
+        old.units.map((u) => [u.code, u.direct]),
+        data.units.map((u) => [u.code, u.direct]),
     );
     assert.deepEqual(
         old.schools.map((s) => [s.id, s.status]),
         data.schools.map((s) => [s.id, s.status]),
     );
     const after = new Map(data.list.flatMap((r) => r.members.map((id) => [id, r])));
+    const incoming = new Map(), outgoing = new Map();
+    for (const r of old.list) {
+        const target = after.get(r.members[0]);
+        if (target.source === r.source) continue;
+        assert(target.shared && target.type === 'sat');
+        incoming.set(target.source, (incoming.get(target.source) || 0) + r.pupils);
+        outgoing.set(r.source, (outgoing.get(r.source) || 0) + r.pupils);
+    }
+    assert(incoming.size > 0);
+    for (const u of old.units) {
+        const n = incoming.get(u.code) || 0;
+        assert(n <= u.remaining);
+        assert.equal(data.units.find(x => x.code === u.code).used, u.used + n - (outgoing.get(u.code) || 0));
+    }
     for (const r of old.list)
         for (const id of r.members) {
-            assert.equal(after.get(id).source, r.source);
+            assert.equal(after.get(id), after.get(r.members[0]));
+            const target = after.get(id);
+            if (target.shared) assert.equal(target.shared.origins.find(o=>o.code===r.code).source, r.source);
+            else assert.equal(target.source, r.source);
             if (r.monthly !== null) assert.notEqual(after.get(id).monthly, null);
         }
     assert.equal(

@@ -7,7 +7,7 @@
     "build": "node planner/build-studies.cjs && tsc --noEmit && vite build",
     "dev": "vite",
     "atlas": "node planner/generate.cjs",
-    "test": "node --test planner/check.test.cjs"
+    "test": "node --test planner/*.test.cjs"
   },
   "dependencies": {
     "@carbon/icons-react": "^11.60.0",
@@ -21,6 +21,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "supercluster": "^9.1.0",
+    "tinyqueue": "^3.0.0",
     "vt-pbf": "^3.1.3"
   },
   "devDependencies": {

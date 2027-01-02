@@ -220,7 +220,7 @@ function showBudget(rows,c,area,opt,restore){
   showBudget(rows,c,area,next,{phase,current,shown,top:scroll.scrollTop,expanded:$('territoryCosts').open});
  }
  $('editUnitCost').onclick=()=>{
-  if(geoKab){$('editFreight').click();$('areaPrice').focus();return}
+  if(geoKab||geoKec){$('editFreight').click();$('areaPrice')?.focus();return}
   editUnitCost(b,area,phase,refreshCosts);
  };
  bindSupply('budgetSupply',b);

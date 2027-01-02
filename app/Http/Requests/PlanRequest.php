@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\AtlasPlans;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -9,22 +10,31 @@ class PlanRequest extends FormRequest
 {
     public function rules(): array
     {
+        $policy = AtlasPlans::policy();
+        $network = empty($this->input('transfers'));
+        $max = $network ? $policy['max'] : ['direct'=>30, 'radius'=>10, 'supplyMax'=>200, 'estimate'=>10000];
         return [
             'name' => 'required|string|max:80|not_in:Rencana awal',
             'sat' => 'required|integer|between:1,1000000',
             'hub' => 'required|integer|between:1,1000000',
+            'economy' => 'sometimes|array:discount,delivery,fixed',
+            'economy.discount' => 'numeric|between:0,100',
+            'economy.delivery' => 'integer|between:0,1000000',
+            'economy.fixed' => 'integer|between:0,1000000000',
             'depot' => 'nullable|integer|between:1,1000000',
             'profile' => 'required|in:Seimbang,Pemerataan,Cakupan,Kustom',
             'custom' => 'exclude_unless:profile,Kustom|required|array|list|size:3',
             'custom.*' => 'integer|between:0,100',
             'transfers' => 'present|array|list|max:80',
             'transfers.*' => ['string','distinct','max:5000','regex:/^\d{8}(\|\d{8})*$/'],
-            'config' => 'sometimes|array:centralCapacity,direct,radius,supplyMax,estimate,spacing',
-            'config.centralCapacity' => 'integer|between:2500,3000',
-            'config.direct' => 'numeric|between:0.1,30',
-            'config.radius' => 'numeric|between:0.1,10',
-            'config.supplyMax' => 'numeric|between:0.1,200',
-            'config.estimate' => 'integer|between:1,10000',
+            'config' => 'sometimes|array:centralCapacity,direct,radius,supplyMax,estimate'.($network ? '' : ',spacing'),
+            'config.centralCapacity' => $network
+                ? 'integer|in:'.implode(',', $policy['capacities'])
+                : 'integer|between:2500,3000',
+            'config.direct' => 'numeric|between:0.1,'.$max['direct'],
+            'config.radius' => 'numeric|between:0.1,'.$max['radius'],
+            'config.supplyMax' => 'numeric|between:0.1,'.$max['supplyMax'],
+            'config.estimate' => 'integer|between:1,'.$max['estimate'],
             'config.spacing' => 'numeric|between:0,10',
             'rates' => 'sometimes|array|list|max:500',
             'rates.*' => 'array:kab,district,sat,log',
@@ -64,6 +74,10 @@ class PlanRequest extends FormRequest
                     $valid = $valid && (is_int($v1) || (str_starts_with($key,'kg') && is_float($v1)))
                         && ($key === 'maintenance' ? $v1 >= 0 : $v1 > 0) && $v1 <= $max;
                 }
+                if ($valid && !$s['transfers'] && ($log['mode'] !== 'auto' || $log['plusRoad'])) {
+                    $v->errors()->add('log', 'Gunakan moda otomatis sesuai rute darat dan penyeberangan.');
+                    break;
+                }
                 if (!$valid) {
                     $v->errors()->add('log','Periksa tarif, muatan, dan frekuensi logistik.');
                     break;
@@ -77,6 +91,7 @@ class PlanRequest extends FormRequest
         $s = $this->validated();
         foreach (['sat','hub','depot'] as $k) if (isset($s[$k])) $s[$k] = (int)$s[$k];
         if (isset($s['config'])) $s['config'] = array_map(fn($n) => $n + 0, $s['config']);
+        if (isset($s['economy'])) $s['economy'] = array_map(fn($n) => $n + 0, $s['economy']);
         if (isset($s['custom'])) $s['custom'] = array_map('intval', $s['custom']);
         foreach ($s['rates'] ?? [] as $i => $r) {
             $s['rates'][$i]['district'] = $r['district'] ?? '';

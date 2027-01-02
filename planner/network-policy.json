@@ -1,0 +1,6 @@
+{
+    "defaults": { "centralCapacity": 2500, "direct": 6, "radius": 6, "supplyMax": 40, "estimate": 200 },
+    "capacities": [2500, 3000],
+    "reserved": 500,
+    "max": { "direct": 6, "radius": 6, "supplyMax": 60, "estimate": 10000 }
+}

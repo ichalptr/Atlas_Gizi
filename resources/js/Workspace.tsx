@@ -78,7 +78,8 @@ export function Divider({
                 e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) adjust(e.clientX);
+                if (e.currentTarget.hasPointerCapture(e.pointerId))
+                    adjust(e.clientX - (e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0));
             }}
             onDoubleClick={() => resize(0)}
             onKeyDown={(e) => {

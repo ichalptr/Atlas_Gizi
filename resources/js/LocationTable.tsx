@@ -10,7 +10,7 @@ import {
     Search,
     Table,
 } from '@carbon/icons-react';
-import { fmt, money, kind, kinds, code, label, levels, colors, type Point } from './types';
+import { fmt, money, kind, kinds, code, label, levels, colors, supplyLabel, serviceLabel, type Point } from './types';
 import type { Report } from './useReport';
 import './location-table.css';
 
@@ -67,24 +67,32 @@ export default function LocationTable({
                   : section === 'analisis'
                     ? 'Analisis'
                     : 'Lokasi';
-    const columns =
+    // Base widths in pixels. The table distributes any extra space across the columns.
+    const columns: Record<string, number> =
         tab === 1
-            ? ['Sekolah', 'NPSN', 'Murid', 'Layanan', 'Semester', 'Status ODS']
+            ? { Sekolah: 280, NPSN: 108, Murid: 100, Layanan: 132, Semester: 144, 'Status ODS': 140 }
             : tab === 2
-              ? ['SPPG', 'Jenis', 'Terpakai', 'Kapasitas', 'Sisa', 'Satelit']
+              ? { SPPG: 300, Jenis: 136, Terpakai: 104, Kapasitas: 106, Sisa: 84, Satelit: 84 }
               : freight
-                ? ['Satelit', 'Pemasok', 'Fase', 'Moda', 'Kg/bulan', 'Biaya/bulan']
-                : [
-                      'Lokasi',
-                      'Jenis',
-                      'Fase',
-                      'Prioritas',
-                      'SD',
-                      'Murid',
-                      'Pemasok',
-                      'Investasi',
-                      ...(budget ? ['Kumulatif'] : []),
-                  ];
+                ? {
+                      Satelit: 280,
+                      Pemasok: 104,
+                      Fase: 64,
+                      Moda: 150,
+                      'Kg/bulan': 104,
+                      'Biaya/bulan': 150,
+                  }
+                : {
+                      Lokasi: 255,
+                      Jenis: 124,
+                      Fase: 56,
+                      Prioritas: 164,
+                      SD: 46,
+                      Murid: 66,
+                      Pemasok: 88,
+                      Investasi: 112,
+                      ...(budget ? { Kumulatif: 148 } : {}),
+                  };
     useEffect(() => {
         const el = dialog.current!;
         el.showModal();
@@ -165,8 +173,10 @@ export default function LocationTable({
                     <table>
                         <thead>
                             <tr>
-                                {columns.map((t) => (
-                                    <th key={t}>{t}</th>
+                                {Object.entries(columns).map(([title, width]) => (
+                                    <th key={title} scope="col" style={{ width }}>
+                                        {title}
+                                    </th>
                                 ))}
                                 <th aria-label="Fokus di peta" />
                             </tr>
@@ -179,7 +189,7 @@ export default function LocationTable({
                                             {'id' in x ? '' : code(x) + ' · '}
                                             {label(x)}
                                         </button>
-                                        <small>
+                                        <small title={x.kec + ' · ' + x.kab}>
                                             {x.kec} · {x.kab}
                                         </small>
                                     </td>
@@ -190,7 +200,7 @@ export default function LocationTable({
                                                 {fmt(x.students)}
                                                 {x.estimated ? ' (est.)' : ''}
                                             </td>
-                                            <td>{x.service || 'Perlu verifikasi'}</td>
+                                            <td>{serviceLabel(x)}{x.estimatedAccess && <small>Proyeksi garis lurus</small>}</td>
                                             <td>{x.semester || 'Belum tersedia'}</td>
                                             <td>
                                                 {checked ? 'Aktif' : 'Belum diperiksa'}
@@ -219,15 +229,15 @@ export default function LocationTable({
                                         </>
                                     ) : (
                                         <>
-                                            <td>{x.shared ? 'Satelit bersama' : kinds[x.type]}</td>
+                                            <td>{x.shared ? 'Satelit gabungan' : kinds[x.type]}</td>
                                             <td>{x.phase}</td>
                                             <td>
                                                 <i style={{ background: colors[x.level] }} />
-                                                {levels[x.level]} · {fmt(x.score)}
+                                                {levels[x.level]}{x.score == null ? '' : ' · ' + fmt(x.score)}
                                             </td>
                                             <td>{x.members.length}</td>
                                             <td>{fmt(x.pupils)}</td>
-                                            <td>{x.type === 'sat' ? x.source : 'Langsung'}</td>
+                                            <td>{supplyLabel(x)}</td>
                                             <td>{money(x.price)}</td>
                                             {budget && <td>{money(report.costs[start + i])}</td>}
                                         </>

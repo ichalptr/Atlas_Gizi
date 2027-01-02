@@ -37,6 +37,17 @@ document.addEventListener('click',e=>{
  if(b.dataset.zoom){toggleDirectory(false);regionalZoom(b.dataset.zoom)}
 });
 $dlg.addEventListener('click',e=>{if(e.target===$dlg)$dlg.close()});
-loadRegional();initStudio();go(routePage(),false);
+if (networkEditor) {
+    const qs = new URLSearchParams(location.search);
+    geoKab = qs.get('kab') || '';
+    geoKec = qs.get('kec') || '';
+    page = workspace.page;
+    d = { config: workspace.settings.config };
+    document.body.dataset.view = page;
+} else {
+    loadRegional();
+    initStudio();
+    go(routePage(), false);
+}
 document.body.removeAttribute('data-starting');
 $('startup').remove();

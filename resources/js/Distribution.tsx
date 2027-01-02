@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapMemory } from './Workspace';
+import { MeasurePanel, type Measurement } from './measurement/Measure';
+import { drawMeasure } from './measurement/draw';
 import gl, { type StyleSpecification } from 'maplibre-gl';
 import Supercluster from 'supercluster';
 import {
     Table,
+    Ruler,
     Maximize,
     Minimize,
     Search,
@@ -30,6 +33,7 @@ import {
     type Level,
 } from './types';
 
+const shelfWidths = [18, 10, 4];
 const style: StyleSpecification = {
     version: 8,
     sources: {
@@ -53,23 +57,29 @@ const style: StyleSpecification = {
         },
     },
     layers: [
-        { id: 'water', type: 'background', paint: { 'background-color': '#badbf1' } },
-        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#e7efdb' } },
+        { id: 'water', type: 'background', paint: { 'background-color': '#cee3fa' } },
+        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#f6f7f6' } },
         {
             id: 'terrain',
             type: 'raster',
             source: 'terrain',
-            paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.94, 10, 0.47, 12, 0] },
+            paint: { 'raster-opacity': 0.4, 'raster-saturation': -0.35 },
         },
+        ...shelfWidths.map((width): StyleSpecification['layers'][number] => ({
+            id: 'shelf' + width, type: 'line', source: 'land',
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': '#ffffff', 'line-opacity': ['interpolate',['linear'],['zoom'],7,0.1,10,0],
+                'line-width': width, 'line-blur': width/6 },
+        })),
+        { id: 'islands', type: 'fill', source: 'land', paint: { 'fill-color': '#f8faf9', 'fill-opacity': 0.22 } },
         {
             id: 'border',
             type: 'line',
             source: 'land',
             paint: {
-                'line-color': '#73908a',
-                'line-width': 1,
-                'line-opacity': 0.68,
-                'line-dasharray': [4, 3],
+                'line-color': '#909fae',
+                'line-width': 0.9,
+                'line-opacity': 0.57,
             },
         },
         ...[7, 6, 5, 4, 3, 2, 1, 0].map((level): any => ({
@@ -130,19 +140,19 @@ type Hit = {
     existing?: boolean;
     shared?: number;
 };
-// Only move the small count labels in screen space. A click still targets the
-// true centre and expansion zoom of the cluster that owns that label.
+// Offset annotations in screen space only. Clicks and routes use true coordinates.
 function placeBadge(origin: Hit, radius: number, occupied: Hit[]) {
     const gap = 5;
     const separation = (h: Hit) => h.r + radius + gap;
     // Keep an independent SPPG cluster at its true location whenever possible.
-    const blocker = origin.existing
+    const separate = origin.existing || !!origin.item;
+    const blocker = separate
         ? occupied.find((h) => (origin.x - h.x) ** 2 + (origin.y - h.y) ** 2 < separation(h) ** 2)
         : origin;
     if (!blocker) return { x: origin.x, y: origin.y };
     const dx = origin.x - blocker.x,
         dy = origin.y - blocker.y;
-    const start = !origin.existing
+    const start = !separate
         ? -Math.PI / 4
         : dx * dx + dy * dy < 25
           ? Math.PI / 4
@@ -174,6 +184,9 @@ function placeBadge(origin: Hit, radius: number, occupied: Hit[]) {
     return best;
 }
 type Params = {
+    dark: boolean;
+    setDark: (value:boolean) => void;
+    measure: Measurement;
     mode: string;
     selected: Point | null;
     preview: Point | null;
@@ -186,26 +199,35 @@ type Params = {
     memory: MapMemory;
     filterKey: string;
     data: Data;
+    overview?: React.ReactNode;
+    highlight: Point | null;
+    onHighlight: (point: Point | null) => void;
     items: Point[];
     tab: number;
     context: boolean;
     existing: Data['units'];
     direct: Data['schools'];
+    pending: Data['schools'];
     priority: boolean;
     setPriority: (mode: boolean) => void;
     open: (x: Point) => void;
     focus: Point | null;
     reset: () => void;
 };
-const ranks: Level[] = ['low', 'medium', 'high', 'urgent'];
+const ranks: Level[] = ['check', 'low', 'medium', 'high', 'urgent'];
 function related(f: Point | null, data: Data): Point[] {
     if (!f) return [];
+    if ('id' in f && f.estimatedAccess) {
+        const host = data.list.find((s) => s.code === f.service) ?? data.units.find((s) => s.code === f.service);
+        return host ? [f, host] : [f];
+    }
     const r = 'type' in f ? f : 'id' in f ? data.list.find((x) => x.code === f.service) : undefined;
     if (r) {
         return [
             r,
             ...data.schools.filter((s) => r.members.includes(s.id)),
             ...data.units.filter((u) => r.type === 'sat' && u.code === r.source),
+            ...data.list.filter((s) => r.type==='sppg' && s.type==='sat' && s.source===r.code),
         ];
     }
     if ('used' in f)
@@ -217,12 +239,37 @@ function related(f: Point | null, data: Data): Point[] {
     return [f, ...data.units.filter((u) => 'id' in f && u.code === f.service)];
 }
 export default function Distribution(p: Params) {
+    const [paths,setPaths]=useState<Map<string, [number,number][]>>(new Map());
+    const routesWorker=useRef<Worker | null>(null);
+    useEffect(()=>()=>routesWorker.current?.terminate(),[]);
+    useEffect(()=>{
+        const focus=p.preview||p.focus;
+        if(!focus||!p.data.analysis) return;
+        const group=related(focus,p.data);
+        const legs=group.flatMap(s=>{
+            if(!('id' in s)||!s.roadMeters||!s.service)return [];
+            const from=group.find(u=>!('id' in u)&&u.code===s.service);
+            return from ? [{ key: s.service + '/' + s.id, a: xy(from), b: s.footJunction ?? xy(s) }] : [];
+        });
+        if(!legs.length)return;
+        const w=routesWorker.current??=new Worker(new URL('./measurement/measure.worker.ts',import.meta.url),{type:'module'});
+        const onResponse=({data}:MessageEvent)=>{
+            if(data.key===legs[0].key)setPaths(new Map(data.paths));
+        };
+        w.addEventListener('message',onResponse);
+        w.postMessage({legs,key:legs[0].key});
+        return ()=>w.removeEventListener('message',onResponse);
+    },[p.preview,p.focus,p.data]);
     const div = useRef<HTMLDivElement>(null),
         canvas = useRef<HTMLCanvasElement>(null),
         map = useRef<gl.Map | null>(null);
     const frame = useRef<HTMLDivElement>(null);
     const initial = p.memory.layers;
-    const [dark, setDark] = useState(initial?.[6] ?? false);
+    const {dark, setDark} = p;
+    const [hidden, setHidden] = useState<string[]>([]);
+    const key = p.priority && p.items.some((x) => 'level' in x) ? (Object.keys(levels) as Level[]) : null;
+    const legendMode = key ? 'priority' : 'distribution';
+    useEffect(() => setHidden(prev => prev.length ? [] : prev), [legendMode, p.tab, p.mode, p.filterKey]);
     const [menu, setMenu] = useState(false),
         [roads, setRoads] = useState(initial?.[0] ?? true),
         [lines, setLines] = useState(initial?.[1] ?? true),
@@ -271,13 +318,24 @@ export default function Distribution(p: Params) {
               : items;
         // Show cross-border suppliers too. Keep an empty build region centred on its existing service.
         const scope = current.current;
-        const visible =
-            !focus && scope.tab === 0 && scope.context ? [...points, ...scope.existing] : points;
+        const visible = !focus && !points.length && scope.pending.length
+            ? scope.pending
+            : !focus && scope.tab === 0 && scope.context
+              ? [...points, ...scope.existing, ...scope.pending] : points;
         // On a shared-site preview show the school routes in detail. Full focus still includes the supplier.
         const local = preview && 'type' in preview && preview.shared;
         const box = visible.length
             ? coords(local ? visible.filter((x) => !('used' in x)) : visible)
             : general();
+        if (points.length < 20 && !(focus && 'id' in focus && focus.estimatedAccess)) {
+            for (const r of points) {
+                if (!('type' in r) || !r.via) continue;
+                for (const stop of r.via) box.extend(stop);
+                const supplier = data.units.find((u) => u.code === r.source);
+                if (supplier) box.extend(xy(supplier));
+                for (const s of data.schools) if (s.service === r.code) box.extend(xy(s));
+            }
+        }
         if (local)
             for (const trip of Object.values(local.trips))
                 for (const point of trip.path) box.extend(point);
@@ -286,10 +344,18 @@ export default function Distribution(p: Params) {
             h = frame.current!.clientHeight;
         if (w < 100 || h < 100) return;
         const inset = margins();
+        const bar = frame.current!.querySelector('.resultBar')?.getBoundingClientRect();
+        const barHeight = bar ? frame.current!.getBoundingClientRect().bottom - bar.top + 24 : 0;
         m.fitBounds(box, {
             padding: {
                 top: inset.top + Math.min(h * 0.21, 88),
-                bottom: inset.bottom + Math.min(h * 0.25, w < 520 ? 95 : 83),
+                bottom: inset.bottom + Math.max(
+                    points.length>200 && scope.overview && w-inset.left-inset.right>735 ? Math.min(h*0.22,158) : 0,
+                    Math.min(h * 0.36, barHeight),
+                    scope.pending.length && !points.length
+                        ? Math.min(h * 0.36, w < 520 ? 178 : 152)
+                        : Math.min(h * 0.25, w < 520 ? 95 : 83),
+                ),
                 left: inset.left + Math.min(w * 0.11, 64),
                 right: inset.right + Math.min(w * 0.13, 74),
             },
@@ -324,6 +390,7 @@ export default function Distribution(p: Params) {
         const observer = new ResizeObserver(() => m.resize());
         observer.observe(div.current!);
         m.on('moveend', () => {
+            frame.current?.classList.toggle('zoomedIn', m.getZoom() >= 8.4);
             p.memory.view = { center: m.getCenter().toArray(), zoom: m.getZoom() };
         });
         const keyboard = (e: KeyboardEvent) => {
@@ -343,6 +410,7 @@ export default function Distribution(p: Params) {
             .catch(() => {});
         m.on('render', () => info.draw());
         m.on('movestart', () => {
+            current.current.onHighlight(null);
             setTip(undefined);
         });
         const find = (e: gl.MapMouseEvent) =>
@@ -351,13 +419,21 @@ export default function Distribution(p: Params) {
             if (m.isMoving()) return;
             const h = find(e);
             setTip(h);
-            m.getCanvas().style.cursor = h ? 'pointer' : '';
+            current.current.onHighlight(h?.item ?? null);
+            m.getCanvas().style.cursor = h ? 'pointer' : current.current.measure.active ? 'crosshair' : '';
         });
-        m.on('mouseout', () => setTip(undefined));
+        m.on('mouseout', () => {
+            setTip(undefined);
+            current.current.onHighlight(null);
+        });
         m.on('click', (e) => {
             const h = find(e);
             setTip(undefined);
-            if (h?.item) current.current.open(h.item);
+            current.current.onHighlight(null);
+            const measure = current.current.measure;
+            if (measure.active && (h?.item || !h)) {
+                measure.pick(h?.item ? xy(h.item) : e.lngLat.toArray(), h?.item);
+            } else if (h?.item) current.current.open(h.item);
             else if (h)
                 m.easeTo({
                     center: h.pos,
@@ -379,15 +455,19 @@ export default function Distribution(p: Params) {
         if (!m) return;
         const toggle = () => {
             // Style the local basemap separately from the data overlays.
-            m.setPaintProperty('water', 'background-color', dark ? '#12263a' : '#badbf1');
-            m.setPaintProperty('land', 'fill-color', dark ? '#24394b' : '#e7efdb');
-            m.setPaintProperty('border', 'line-color', dark ? '#577389' : '#73908a');
+            m.setPaintProperty('water', 'background-color', dark ? '#0d192a' : '#cee3fa');
+            m.setPaintProperty('land', 'fill-color', dark ? '#344961' : '#f1f5f1');
+            m.setPaintProperty('islands', 'fill-color', dark ? '#263446' : '#fcfcf6');
+            for (const width of shelfWidths) {
+                m.setPaintProperty('shelf' + width, 'line-color', dark ? '#274569' : '#ffffff');
+            }
+            m.setPaintProperty('border', 'line-color', dark ? '#7a93ad' : '#909fae');
             m.setPaintProperty(
                 'terrain',
                 'raster-opacity',
                 dark
-                    ? ['interpolate', ['linear'], ['zoom'], 7, 0.16, 10, 0.07, 12, 0]
-                    : ['interpolate', ['linear'], ['zoom'], 7, 0.94, 10, 0.47, 12, 0],
+                    ? ['interpolate', ['linear'], ['zoom'], 5.9, 0, 7, 0.08, 10, 0.05, 12, 0]
+                    : ['interpolate', ['linear'], ['zoom'], 5.9, 0, 7, 0.46, 10, 0.35, 12, 0],
             );
             m.setLayoutProperty('terrain', 'visibility', terrain ? 'visible' : 'none');
             for (const layer of style.layers) {
@@ -399,20 +479,25 @@ export default function Distribution(p: Params) {
                 m.setLayoutProperty(layer.id, 'visibility', roads ? 'visible' : 'none');
             }
         };
-        if (m.isStyleLoaded()) toggle();
-        else m.once('idle', toggle);
+        // The basemap can be styled before the road tiles finish loading.
+        if (m.getLayer('water')) toggle();
+        else m.once('styledata', toggle);
         return () => {
-            m.off('idle', toggle);
+            m.off('styledata', toggle);
         };
     }, [roads, terrain, dark]);
     useEffect(() => {
         const m = map.current;
         if (!m) return;
-        const { items, priority, data } = p;
+        const { priority, data } = p;
         const focus = p.preview || p.focus;
+        const items = hidden.length && !focus
+            ? p.items.filter(item => !hidden.includes(priority && 'level' in item ? item.level : kind(item)))
+            : p.items;
         const schools = new Map(data.schools.map((s) => [s.id, s]));
         // The existing network is geographic context, never part of investment totals.
-        const unitsByCode = new Map(p.existing.map((u) => [u.code, u]));
+        const unitsByCode = new Map(data.units.map((u) => [u.code, u]));
+        const kitchens = new Map(data.list.map((r) => [r.code, r]));
         const shared = new Map<string, number>();
         const existing = (
             p.tab === 2
@@ -502,7 +587,7 @@ export default function Distribution(p: Params) {
             };
             const cells = new Set();
             font(z < 9 ? 11 : 12, z < 9 ? 600 : 500);
-            for (const [lat, lon, s] of z < 9 ? names : info.villages) {
+            for (const [lat, lon, s] of z < 5.65 ? [] : z < 9 ? names : info.villages) {
                 const { x, y } = m.project([lon, lat]);
                 if (x < 0 || x > w || y < 0 || y > h) continue;
                 const key = Math.round(x / 108) + '-' + Math.round(y / 38);
@@ -513,16 +598,50 @@ export default function Distribution(p: Params) {
                     ctx.strokeStyle = dark ? '#172637ee' : '#fcfdf5df';
                     ctx.strokeText(s, x, y);
                 }
-                ctx.fillStyle = dark ? '#e3e9f4' : z < 9 ? '#37607ca6' : '#60694f';
+                if (z < 9) ctx.font = s.startsWith('Laut') ? 'italic 14px Georgia,serif' : '600 11.5px "IBM Plex Sans Variable",sans-serif';
+                ctx.fillStyle = dark ? '#b4c2d6' : z < 9 ? '#536e88' : '#536074';
                 ctx.fillText(s, x, y);
             }
             const link = (a: Point, b: Point, dash = false) => {
+                if (current.current.measure.active) return;
                 if (dash ? !showSupply : !lines) return;
                 const start = m.project(xy(a)),
                     end = m.project(xy(b));
                 ctx.beginPath();
                 ctx.moveTo(start.x, start.y);
+                const via = 'type' in a ? a.via : 'type' in b ? b.via?.slice().reverse() : undefined;
+                if (dash && via) for (const port of via) {
+                    const p = m.project(port);
+                    ctx.lineTo(p.x,p.y);
+                }
                 const trip = 'type' in a && 'id' in b ? a.shared?.trips[b.id] : undefined;
+                const school = 'id' in a ? a : 'id' in b ? b : undefined;
+                const geometry=focus && school ? paths.get(school.service+'/'+school.id) : undefined;
+                if (focus && school?.footJunction) {
+                    // The stored footpath starts at the school. The vehicle must stop at the junction.
+                    const origin = school === a ? b : a;
+                    const drawLeg = (points: [number, number][], color: string, dashed: boolean) => {
+                        ctx.beginPath();
+                        for (const [i, point] of points.entries()) {
+                            const pos = m.project(point);
+                            if (i === 0) ctx.moveTo(pos.x, pos.y);
+                            else ctx.lineTo(pos.x, pos.y);
+                        }
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash(dashed ? [4, 3] : []);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    };
+                    if (geometry) drawLeg([xy(origin), ...geometry, school.footJunction], dark ? '#50d3b9' : '#007d79', false);
+                    drawLeg([xy(school), ...(school.footLine ?? school.footTrail ?? []), school.footJunction],
+                        dark ? '#ffd98a' : '#a35900', true);
+                    return;
+                }
+                if(geometry) for(const point of school===a?geometry.slice().reverse():geometry){
+                    const pos=m.project(point);
+                    ctx.lineTo(pos.x,pos.y);
+                }
                 if (trip)
                     for (const point of trip.path) {
                         const step = m.project(point);
@@ -530,8 +649,9 @@ export default function Distribution(p: Params) {
                     }
                 ctx.lineTo(end.x, end.y);
                 ctx.lineWidth = dash ? 1.6 : 1.8;
-                ctx.strokeStyle = dark ? (dash ? '#c6a5ff' : '#50d3b9') : dash ? '#8856c7' : '#007d79ca';
-                ctx.setLineDash(dash ? [6, 4] : []);
+                ctx.strokeStyle = school?.estimatedAccess ? (dark ? '#ffd98a' : '#a35900') :
+                    dark ? (dash ? '#c6a5ff' : '#50d3b9') : dash ? '#8856c7' : '#007d79ca';
+                ctx.setLineDash(school?.estimatedAccess ? [3, 4] : dash ? [6, 4] : []);
                 ctx.stroke();
                 ctx.setLineDash([]);
             };
@@ -543,8 +663,33 @@ export default function Distribution(p: Params) {
                 const school = 'id' in item,
                     role = kind(item),
                     col = priority && 'level' in item ? colors[item.level] : colors[role];
-                if (seen.has(pos.join()) && school) return;
-                if (offset && seen.has(pos.join())) x += 23;
+                const selected = current.current.selected ?? focus;
+                const member = school && selected && 'type' in selected && selected.shared &&
+                    selected.members.includes(item.id);
+                const separateSupply = role === 'unit' && items.length < 15 && z < 10 && !focus;
+                if (member || separateSupply) {
+                    // A road-based site may be almost on top of a school. Keep the site
+                    // and routes fixed and connect displaced school labels to their anchors.
+                    const taken = info.hits.flatMap(h =>
+                        separateSupply && h.item
+                            ? [{...h, y: h.y + 10, r: 23}]
+                            : h.item === selected ? [h, { ...h, y: h.y + 20, r: 16 }] : [h]);
+                    const shift = separateSupply ? 10 : 0;
+                    const size = separateSupply ? 21 : 6;
+                    const label = placeBadge({ x, y: y + shift, pos, item, r: size }, size, taken);
+                    label.y -= shift;
+                    if (x !== label.x || y !== label.y) {
+                        ctx.beginPath();
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(label.x, label.y);
+                        ctx.lineWidth = 1.2;
+                        ctx.strokeStyle = col;
+                        ctx.stroke();
+                        x = label.x;
+                        y = label.y;
+                    }
+                } else if (seen.has(pos.join()) && school) return;
+                if (!member && !separateSupply && offset && seen.has(pos.join())) x += 23;
                 seen.add(pos.join());
                 const r = school ? 6 : role === 'sppg' || role === 'newUnit' ? 12 : 9;
                 const isFocus = focus && code(focus) === code(item);
@@ -591,7 +736,7 @@ export default function Distribution(p: Params) {
                     link(
                         center,
                         x,
-                        ('used' in x && 'type' in center) || ('type' in x && 'used' in center),
+                        !('id' in x) && !('id' in center),
                     );
                 }
                 for (const x of detail) marker(x, true);
@@ -610,20 +755,23 @@ export default function Distribution(p: Params) {
                     const pos = f.geometry.coordinates as [number, number],
                         { x, y } = m.project(pos);
                     const { cluster_id: id, point_count: count, added, rank } = f.properties;
-                    const r = 12 + Math.min(9, Math.log2(count) * 1.15);
+                    const compact = w < 620 && z < 7;
+                    const r = compact
+                        ? 10 + Math.min(6, Math.log2(count) * 0.8)
+                        : 12 + Math.min(9, Math.log2(count) * 1.15);
                     const col =
                         priority && items.length && 'level' in items[0]
                             ? colors[ranks[rank]]
                             : colors.count;
-                    circle(x, y, r + 3.5, col + '29');
-                    ctx.shadowColor = '#08275140';
-                    ctx.shadowBlur = 5;
-                    ctx.shadowOffsetY = 1;
-                    circle(x, y, r, col, 2);
+                    circle(x,y,r+5,col+'1c');
+                    ctx.shadowColor = '#15296458';
+                    ctx.shadowBlur = 7;
+                    ctx.shadowOffsetY = 2;
+                    circle(x,y,r,col,2.25);
                     ctx.shadowColor = 'transparent';
                     ctx.shadowOffsetY = 0;
                     ctx.fillStyle = 'white';
-                    font(13, 650);
+                    font(compact ? 11.5 : 13, 650);
                     ctx.fillText(String(count), x, y + 0.4);
                     const main = {
                         x,
@@ -637,7 +785,7 @@ export default function Distribution(p: Params) {
                     info.hits.push(main);
                     if (added) badges.push(main);
                 }
-                const visible = z >= 10 || items.length === 1;
+                const visible = z >= 10 || items.length === 1 || (items.length<20 && items.some(x=>'type' in x && x.water));
                 const viewport = m.getBounds();
                 const extra =
                     visible && showSchools && p.tab === 0
@@ -647,10 +795,17 @@ export default function Distribution(p: Params) {
                           )
                         : [];
                 if (visible && showUnits) {
+                    const drawn = new Set(singles.map(code));
                     for (const x of singles)
                         if ('type' in x && x.type === 'sat') {
                             const u = unitsByCode.get(x.source);
-                            if (u) link(x, u, true);
+                            if (u && !(u.proposed && hidden.includes('sppg'))) {
+                                link(x, u, true);
+                                if (u.proposed && !drawn.has(u.code) && viewport.contains(xy(u))) {
+                                    marker(u, true);
+                                    drawn.add(u.code);
+                                }
+                            }
                         }
                     for (const s of extra) link(unitsByCode.get(s.service!)!, s);
                 }
@@ -661,8 +816,22 @@ export default function Distribution(p: Params) {
                                 const s = schools.get(id);
                                 if (s) link(r, s);
                             }
+                if (visible && p.tab === 1 && lines) {
+                    const hosts = new Map<string, Point>();
+                    for (const s of singles) {
+                        if (!('id' in s) || !s.estimatedAccess || !s.service) continue;
+                        const host = kitchens.get(s.service) ?? unitsByCode.get(s.service);
+                        if (!host || ('used' in host && !showUnits)) continue;
+                        link(s, host);
+                        if (!('used' in host) || !existing.length) hosts.set(host.code, host);
+                    }
+                    for (const host of hosts.values()) marker(host, true);
+                }
                 for (const x of singles) marker(x, true);
                 for (const s of extra) marker(s);
+                if (showSchools && !hidden.includes('check') && (z >= 9 || !items.length)) {
+                    for (const s of p.pending) if (viewport.contains(xy(s))) marker(s);
+                }
                 if (visible && showSchools)
                     for (const r of singles)
                         if ('type' in r)
@@ -720,6 +889,7 @@ export default function Distribution(p: Params) {
                 }
             }
             info.hits.reverse();
+            drawMeasure(ctx, m, current.current.measure);
         };
         info.draw = draw;
         draw();
@@ -731,17 +901,69 @@ export default function Distribution(p: Params) {
         p.items,
         p.preview,
         p.focus,
+        paths,
         p.data,
         p.priority,
         lines,
         p.existing,
         p.direct,
+        p.pending,
         p.tab,
+        hidden,
         showUnits,
         showSchools,
         showSupply,
         dark,
     ]);
+    function fitMeasurement() {
+        const m = map.current, area = frame.current;
+        const { points, route } = current.current.measure;
+        if (!m || !area || !points?.length) return;
+        const bounds = new gl.LngLatBounds();
+        for (const p of points) bounds.extend(p.pos);
+        for (const pos of route?.path ?? []) bounds.extend(pos);
+        const panel = area.querySelector('.measurePanel');
+        const inset = margins(), w = area.clientWidth, h = area.clientHeight;
+        if (w < 100 || h < 100) return;
+        const bottom = panel ? area.getBoundingClientRect().bottom - panel.getBoundingClientRect().top : 50;
+        m.fitBounds(bounds, {
+            padding: {
+                top: inset.top + Math.min(84, h * 0.27),
+                bottom: inset.bottom + Math.min(bottom + 28, h * 0.56),
+                left: inset.left + Math.min(50, w * 0.12),
+                right: inset.right + Math.min(70, w * 0.19),
+            },
+            maxZoom: 15,
+            duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 340,
+        });
+    }
+    useEffect(() => {
+        const m = map.current;
+        if (!m) return;
+        m.getCanvas().style.cursor = p.measure.active ? 'crosshair' : '';
+        if (p.measure.active) m.doubleClickZoom.disable();
+        else m.doubleClickZoom.enable();
+        setTip(undefined);
+    }, [p.measure.active]);
+    useEffect(() => {
+        info.draw();
+        const { points, result, autoFit } = p.measure;
+        if (autoFit.current && (points?.length === 1 || result)) {
+            p.measure.autoFit.current = false;
+            fitMeasurement();
+        } else if (points && result && map.current && frame.current) {
+            // A search or pan while choosing B may have left A outside the visible pane.
+            const m = map.current, area = frame.current, inset = margins();
+            const panel = area.querySelector('.measurePanel')?.getBoundingClientRect();
+            const bounds = div.current!.getBoundingClientRect();
+            if (points.some(({pos}) => {
+                const {x,y} = m.project(pos);
+                return x < inset.left + 14 || x > inset.left + area.clientWidth - 14 ||
+                    y < inset.top + 14 || y > inset.top + area.clientHeight - 14 ||
+                    (panel && x + bounds.left < panel.right + 14 && y + bounds.top > panel.top - 14);
+            })) fitMeasurement();
+        }
+    }, [p.measure.points, p.measure.result]);
     const first = useRef(true);
     const previousMode = useRef(p.mode);
     useEffect(() => {
@@ -758,7 +980,7 @@ export default function Distribution(p: Params) {
         }
         memory.filters = p.filterKey;
         first.current = false;
-    }, [p.items, p.focus, p.mode]);
+    }, [p.items, p.focus, p.mode, p.pending]);
     useEffect(() => {
         const m = map.current;
         if (!m) return;
@@ -783,12 +1005,37 @@ export default function Distribution(p: Params) {
         info.draw();
         setTip(undefined);
     }, [p.selected, p.preview]);
+    // A preview follows the true position, including sites inside a numbered group.
+    // Keep the camera and the hit targets untouched until the user chooses a location.
+    const beacon = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const m = map.current, node = beacon.current, item = p.highlight;
+        if (!m || !node || !item) return;
+        const place = () => {
+            const at = m.project(xy(item));
+            const margin = margins();
+            const left = margin.left + 42, right = m.getContainer().clientWidth - margin.right - 42;
+            const top = margin.top + 90, bottom = m.getContainer().clientHeight - margin.bottom - 66;
+            const x = Math.min(right, Math.max(left, at.x));
+            const y = Math.min(bottom, Math.max(top, at.y));
+            node.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+            node.classList.toggle('edge', x !== at.x || y !== at.y);
+            node.style.setProperty('--angle', Math.atan2(at.y - y, at.x - x) + 'rad');
+        };
+        place();
+        m.on('move', place);
+        return () => { m.off('move', place); };
+    }, [p.highlight]);
     const t = tip?.item;
-    const key = p.priority && p.items.some((x) => 'level' in x) ? (Object.keys(levels) as Level[]) : null;
+    const legendKeys = key ? [...key, 'unit' as const, 'school' as const]
+        : (['sat', 'sppg', 'unit', 'school', 'count', 'check'] as const);
     return (
         <div className={dark ? 'geo night' : 'geo'}>
             <div className="map" ref={div} />
             <canvas ref={canvas} className="marks" aria-hidden />
+            {p.highlight && <div className="mapBeacon" ref={beacon} aria-hidden>
+                <i /><b>{code(p.highlight)}</b>
+            </div>}
             <div className="mapFrame" ref={frame}>
                 <div className="mapTop">
                     <div className="modeTools">
@@ -817,6 +1064,16 @@ export default function Distribution(p: Params) {
                         </div>
                     </div>
                     <div className="viewTools">
+                        <button
+                            className="measureToggle"
+                            aria-label="Ukur jarak"
+                            aria-pressed={p.measure.active}
+                            title="Ukur jarak dan waktu tempuh"
+                            onClick={p.measure.active ? p.measure.close : p.measure.reset}
+                        >
+                            <Ruler size={18} />
+                            <span>Ukur</span>
+                        </button>
                         <button
                             className="openLocations"
                             aria-label="Buka tabel lokasi"
@@ -902,7 +1159,7 @@ export default function Distribution(p: Params) {
                         />
                     </div>
                 )}
-                {p.focus && !p.preview && (
+                {p.focus && !p.preview && !p.measure.active && (
                     <div className="focusLabel">
                         <button onClick={p.reset} title="Keluar dari fokus">
                             <span>
@@ -942,36 +1199,25 @@ export default function Distribution(p: Params) {
                         <Subtract size={20} />
                     </button>
                 </div>
-                <div className="legend">
-                    {(key
-                        ? [...key, 'unit' as const, 'school' as const]
-                        : (['sat', 'sppg', 'unit', 'school', 'count', 'check'] as const)
-                    ).map((k) => (
-                        <span key={k}>
-                            {((k === 'unit' && p.tab !== 2) || (k === 'school' && p.tab !== 1)) &&
-                            !p.focus &&
-                            !p.preview ? (
-                                <button
-                                    aria-pressed={k === 'unit' ? showUnits : showSchools}
-                                    onClick={() =>
-                                        k === 'unit' ? setUnits(!showUnits) : setSchools(!showSchools)
-                                    }
-                                >
-                                    <i style={{ background: colors[k] }} />
-                                    {kinds[k]}
-                                </button>
-                            ) : (
-                                <>
-                                    <i style={{ background: colors[k] }} />
-                                    {k === 'count'
-                                        ? 'Jumlah lokasi'
-                                        : k in levels
-                                          ? levels[k as Level]
-                                          : kinds[k as keyof typeof kinds]}
-                                </>
-                            )}
-                        </span>
-                    ))}
+                {p.measure.active ? <MeasurePanel measure={p.measure} fit={fitMeasurement} /> : p.overview}
+                <div className="legend" role="group" aria-label="Lapisan di peta">
+                    {legendKeys.map(k => {
+                        const title = k === 'count' ? 'Jumlah lokasi'
+                            : k in levels ? levels[k as Level] : kinds[k as keyof typeof kinds];
+                        const content = <><i style={{ background: colors[k] }} />{title}</>;
+                        const toggle = !p.focus && !p.preview && k !== 'count' &&
+                            (k === 'unit' ? p.tab !== 2 : k === 'school' ? p.tab !== 1 : p.tab === 0);
+                        const active = k === 'unit' ? showUnits : k === 'school' ? showSchools : !hidden.includes(k);
+                        return <span key={k}>{toggle ? (
+                            <button aria-pressed={active} title={(active ? 'Sembunyikan ' : 'Tampilkan ') + title}
+                                onClick={() => {
+                                    if (k === 'unit') setUnits(!showUnits);
+                                    else if (k === 'school') setSchools(!showSchools);
+                                    else setHidden(prev => active ? [...prev, k] : prev.filter(v => v !== k));
+                                }}>{content}</button>
+                        ) : content}</span>;
+                    })}
+                    {p.data.analysis?.projection && !key && <span><i style={{width:14,height:0,borderTop:'2px dashed #a35900',borderRadius:0}}/> Proyeksi akses</span>}
                 </div>
                 <small className="credit">
                     © OpenStreetMap · Geofabrik · geoBoundaries · BPS/WFP/OCHA · Mapzen
@@ -1001,7 +1247,7 @@ export default function Distribution(p: Params) {
                         <>
                             <small>
                                 {'type' in t && t.shared
-                                    ? 'Satelit bersama · Titik survei'
+                                    ? 'Satelit gabungan · Titik survei'
                                     : kinds[kind(t)]}{' '}
                                 · {code(t)}
                             </small>
@@ -1018,7 +1264,9 @@ export default function Distribution(p: Params) {
                                 {t.kec} · {t.kab}
                             </span>
                             <strong>
-                                {'pupils' in t
+                                {p.measure.active
+                                    ? (p.measure.points?.length === 2 ? 'Ganti titik B' : 'Pilih titik ' + (p.measure.points?.length ? 'B' : 'A'))
+                                    : 'pupils' in t
                                     ? fmt(t.pupils) +
                                       ' murid · ' +
                                       t.members.length +

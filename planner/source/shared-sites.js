@@ -1,10 +1,15 @@
 // Seek a shared service area on a routable road, never treat it as a confirmed plot.
 // Traversing the reversed graph from each school measures travel FROM each
 // intersection/bend to that school, including one-way restrictions and last access.
-function commonAccess(a, b, c, limit, index, access, opt) {
-    const members = [...a.members, ...b.members],
-        n = a.n + b.n;
-    const supplier = a.original;
+function commonAccess(rows, supplier, c, limit, index, access, opt) {
+    const members = rows.flatMap((r) => r.members),
+        n = rows.reduce((v, r) => v + r.n, 0),
+        extra = rows.reduce((v, r) => v + (r.original === supplier ? 0 : r.n), 0);
+    if (extra > supplier.spare || (extra && supplier.proposed)) return;
+    const cost = rows.reduce((v, r) => v + r.rate.price, 0);
+    const known = rows.every((r) => r.rate.monthly != null);
+    const monthly = rows.reduce((v, r) => v + (r.rate.monthly ?? 0), 0);
+    const needsRoad = extra > 0 || rows.some((r) => r.route.mode === 'road');
     const stops = [];
     for (const s of members) {
         const hit = index.nearest(s, remoteLimits.accessM, remoteWay);
@@ -27,12 +32,12 @@ function commonAccess(a, b, c, limit, index, access, opt) {
             remoteWay,
         );
     };
-    const local = bounds([a.site], c.radius / 105);
+    const local = bounds([rows[0].site], c.radius / 105);
 
     const candidates = new Map();
     for (const { points: v } of local) {
         for (let i = 0; i < v.length; i += 2) {
-            const point = { lat: v[i + 1] / 1e5, lon: v[i] / 1e5, land: a.site.land };
+            const point = { lat: v[i + 1] / 1e5, lon: v[i] / 1e5, land: rows[0].site.land };
             if (!members.every((s) => km(point, s) <= c.radius) || km(point, supplier) > c.supplyMax)
                 continue;
             const node = v[i] * 1e7 + v[i + 1];
@@ -72,37 +77,34 @@ function commonAccess(a, b, c, limit, index, access, opt) {
     let best;
     for (const { node, point } of candidates.values()) {
         const connected = reachable.has(point);
-        if (!connected && (a.route.mode === 'road' || b.route.mode === 'road')) continue;
+        if (!connected && needsRoad) continue;
         const minutes = paths.map((p) => p.times.get(point));
         const worst = Math.max(...minutes);
         const mean = minutes.reduce((total, m, i) => total + m * members[i].students, 0) / n;
-        // Administrative attribution and local tariffs follow the nearer of the two
-        // original sites until the site boundary is surveyed.
-        const [keep, other] = km(point, a.site) <= km(point, b.site) ? [a, b] : [b, a];
+        // Follow the nearest original site until the boundary is surveyed.
+        const [keep, ...rest] = [...rows].sort((a, b) => km(point, a.site) - km(point, b.site));
         const site = {
             ...point,
             id: keep.site.id,
             kab: keep.site.kab,
             district: keep.site.district,
-            name: keep.site.name + ' – ' + other.site.name,
+            name: [keep, ...rest].map((r) => r.site.name).join(' – '),
             shared: true,
         };
         const route = connected
             ? { mode: 'road', reason: 'Akses darat terhubung melalui jaringan jalan terpetakan' }
             : {
                   mode: 'check',
-                  reason:
-                      a.route.reason === b.route.reason
-                          ? a.route.reason
-                          : 'Akses pemasok ke titik bersama perlu diverifikasi',
+                  reason: rows.every((r) => r.route.reason === rows[0].route.reason)
+                      ? rows[0].route.reason
+                      : 'Akses pemasok ke titik bersama perlu diverifikasi',
               };
         const rate = siteRate(site, opt, n, route);
-        const saving = a.rate.price + b.rate.price - rate.price;
+        const saving = cost - rate.price;
         if (
             saving <= 0 ||
-            (a.rate.monthly != null &&
-                b.rate.monthly != null &&
-                (rate.monthly == null || rate.monthly > a.rate.monthly + b.rate.monthly))
+            (known && (rate.monthly == null || rate.monthly > monthly)) ||
+            (rows.some((r) => r.rate.monthly != null) && rate.monthly == null)
         )
             continue;
         if (
@@ -112,7 +114,7 @@ function commonAccess(a, b, c, limit, index, access, opt) {
                     (best.worst < worst || (best.worst === worst && best.mean <= mean))))
         )
             continue;
-        best = { keep, other, site, node, worst, mean, route, rate, saving };
+        best = { keep, rest, rows, supplier, extra, site, node, worst, mean, route, rate, saving };
     }
     if (!best) return;
     const trips = {};
@@ -121,7 +123,8 @@ function commonAccess(a, b, c, limit, index, access, opt) {
         let road = 0;
         for (let key = best.node; key !== undefined; key = previous.get(key)) {
             const [y, x] = coords.get(key);
-            if (path.length) road += km({ lat: y, lon: x }, { lat: path.at(-1)[1], lon: path.at(-1)[0] });
+            if (path.length)
+                road += km({ lat: y, lon: x }, { lat: path.at(-1)[1], lon: path.at(-1)[0] });
             path.push([x, y]);
         }
         trips[stop.point.id] = {
@@ -134,44 +137,162 @@ function commonAccess(a, b, c, limit, index, access, opt) {
     return { ...best, trips, n, members };
 }
 
-// Pairs must have the same supplier so that existing capacity reservations,
-// including previously saved transfers, remain unchanged.
+// Conflict components include both competing school groups and spare production.
+// Reserve only existing spare capacity. Do not spend capacity that another move
+// might release. The previous greedy same-supplier plan is always a feasible floor.
+function chooseSharedSites(options) {
+    const neighbors = new Map(),
+        groups = [],
+        seen = new Set();
+    const keys = (o) => (o.extra ? [...o.rows, o.supplier] : o.rows);
+    for (const o of options)
+        for (const k of keys(o)) {
+            if (!neighbors.has(k)) neighbors.set(k, []);
+            neighbors.get(k).push(o);
+        }
+    for (const o of options) {
+        if (seen.has(o)) continue;
+        const group = [o];
+        seen.add(o);
+        for (const item of group)
+            for (const k of keys(item))
+                for (const other of neighbors.get(k))
+                    if (!seen.has(other)) {
+                        seen.add(other);
+                        group.push(other);
+                    }
+        groups.push(group);
+    }
+    let previous = 0,
+        paired = 0,
+        bounded = 0;
+    const selected = [];
+    for (const group of groups) {
+        group.sort(
+            (a, b) =>
+                b.saving - a.saving ||
+                a.worst - b.worst ||
+                a.mean - b.mean ||
+                a.keep.code.localeCompare(b.keep.code),
+        );
+        const used = new Set(),
+            reserved = new Map(),
+            picks = [];
+        let best = [],
+            saving = 0,
+            shifted = 0,
+            travel = 0,
+            steps = 0;
+        for (const o of group) {
+            if (o.extra || o.rows.length !== 2 || o.rows.some((r) => used.has(r))) continue;
+            best.push(o);
+            saving += o.saving;
+            travel += o.worst;
+            o.rows.forEach((r) => used.add(r));
+        }
+        previous += saving;
+        paired += best.length;
+        used.clear();
+        const upper = Array(group.length + 1).fill(0);
+        for (let i = group.length - 1; i >= 0; i--) upper[i] = upper[i + 1] + group[i].saving;
+        function visit(i, value, move, time) {
+            if (++steps > 50000 || value + upper[i] < saving) return;
+            if (
+                value > saving ||
+                (value === saving && (move < shifted || (move === shifted && time < travel)))
+            ) {
+                best = picks.slice();
+                saving = value;
+                shifted = move;
+                travel = time;
+            }
+            for (; i < group.length && value + upper[i] >= saving && steps <= 50000; i++) {
+                const o = group[i],
+                    load = reserved.get(o.supplier) || 0;
+                if (load + o.extra > o.supplier.spare || o.rows.some((r) => used.has(r))) continue;
+                reserved.set(o.supplier, load + o.extra);
+                o.rows.forEach((r) => used.add(r));
+                picks.push(o);
+                visit(i + 1, value + o.saving, move + o.extra, time + o.worst);
+                picks.pop();
+                o.rows.forEach((r) => used.delete(r));
+                reserved.set(o.supplier, load);
+            }
+        }
+        visit(0, 0, 0, 0);
+        if (steps > 50000) bounded++;
+        selected.push(...best);
+    }
+    return { selected, previous, paired, bounded };
+}
+
 function shareSatellites(model, satellites, base, review, c, opt, index, access) {
-    const groups = new Map(),
-        options = [];
-    for (const r of satellites) {
-        if (r.reviewNote || r.members.some((s) => s.statusPending || s.estimated || s.samePoint?.length))
-            continue;
-        if (!groups.has(r.original)) groups.set(r.original, []);
-        const group = groups.get(r.original);
-        for (const t of group) {
+    const eligible = satellites.filter(
+        (r) =>
+            !r.reviewNote &&
+            !r.members.some((s) => s.statusPending || s.estimated || s.samePoint?.length),
+    );
+    const options = [],
+        near = new Map();
+    const diameter = 2 * Math.min(c.radius, (review.limit * remoteLimits.roadKmh) / 60);
+    function consider(rows) {
+        for (const u of new Set(rows.map((r) => r.original))) {
+            const match = commonAccess(rows, u, c, review.limit, index, access, opt);
+            if (match) options.push(match);
+        }
+    }
+    for (const r of eligible) {
+        const earlier = new Set();
+        for (const [t, neighbors] of near) {
             if (
                 r.site.land !== t.site.land ||
                 r.n + t.n > SATELLITE_MAX ||
-                km(r.site, t.site) > 2 * c.radius
+                Math.abs(r.site.lat - t.site.lat) > diameter / 105 ||
+                km(r.site, t.site) > diameter
             )
                 continue;
-            if (r.members.some((s) => t.members.some((z) => km(s, z) > 2 * c.radius))) continue;
-            const match = commonAccess(t, r, c, review.limit, index, access, opt);
-            if (match) options.push(match);
+            if (r.members.some((s) => t.members.some((z) => km(s, z) > diameter))) continue;
+            consider([t, r]);
+            for (const a of neighbors)
+                if (earlier.has(a) && a.n + t.n + r.n <= SATELLITE_MAX) consider([a, t, r]);
+            earlier.add(t);
         }
-        group.push(r);
+        near.set(r, earlier);
     }
-    const selected = new Set(),
-        removed = new Set(),
+    const { selected, previous, paired, bounded } = chooseSharedSites(options);
+    review.optimization = {
+        candidates: options.length,
+        bounded,
+        previous,
+        saving: selected.reduce((n, o) => n + o.saving, 0),
+        original: satellites.length,
+        previousCount: satellites.length - paired,
+    };
+    const removed = new Set(),
         services = new Map(model.selected.map((r) => [r.code, r]));
-    for (const option of options.sort(
-        (a, b) =>
-            b.saving - a.saving ||
-            a.worst - b.worst ||
-            a.mean - b.mean ||
-            a.keep.code.localeCompare(b.keep.code),
-    )) {
-        const { keep, other, site, n, members, route, rate, saving, trips } = option;
-        if (selected.has(keep) || selected.has(other)) continue;
-        selected.add(keep);
-        selected.add(other);
-        removed.add(other.code);
+    for (const option of selected) {
+        const { keep, rest, supplier, site, n, members, route, rate, saving, trips } = option;
+        const origins = [keep, ...rest].map((r) => ({
+            code: r.code,
+            source: r.original.code,
+            pupils: r.n,
+            price: r.rate.price,
+            lat: r.site.lat,
+            lon: r.site.lon,
+        }));
+        for (const r of option.rows) {
+            const u = r.original;
+            u.n -= r.n;
+            u.spare += r.n;
+            u.codes = u.codes.filter((code) => code !== r.code);
+        }
+        supplier.n += n;
+        supplier.spare -= n;
+        supplier.codes.push(keep.code);
+        for (const r of rest) {
+            removed.add(r.code);
+            review.removed.push(r.code);
+        }
         const score =
             Math.round(
                 (100 *
@@ -192,8 +313,9 @@ function shareSatellites(model, satellites, base, review, c, opt, index, access)
             rate,
             perStudent: Math.round((rate.price * 1e6) / n),
             sources: [...new Set(members.map((s) => base.original.get(s.id)))],
-            shared: { codes: [keep.code, other.code], saving, trips },
-            nearest: km(site, keep.original),
+            original: supplier,
+            shared: { codes: origins.map((o) => o.code), origins, saving, trips },
+            nearest: km(site, supplier),
             reviewNote:
                 'Titik survei di tepi jalan. Wilayah dan tarif mengikuti titik asal terdekat. Periksa lahan dan waktu tempuh di lapangan.',
         });
@@ -209,8 +331,6 @@ function shareSatellites(model, satellites, base, review, c, opt, index, access)
         });
         for (const s of members)
             model.allocations.set(s.id, { type: 'satellite', row: service, dist: km(site, s) });
-        keep.original.codes = keep.original.codes.filter((k) => k !== other.code);
-        review.removed.push(other.code);
     }
     model.selected = model.selected.filter((r) => !removed.has(r.code));
     return satellites.filter((r) => !removed.has(r.code));

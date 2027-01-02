@@ -9,7 +9,10 @@ const planStorage = (() => {
     map.set('atlas-ntt-weights-v2', JSON.stringify(s.custom || weightPresets[s.profile]));
     map.set(
         'atlas-ntt-regional-costs-v1',
-        JSON.stringify({ log: s.log || defaultFreight, rates: s.rates || [] }),
+        JSON.stringify({
+            log: automaticFreight(s.log || defaultFreight),
+            rates: (s.rates || []).map(r => ({ ...r, log: automaticFreight(r.log) })),
+        }),
     );
     return {
         getItem: (key) => map.get(key) ?? null,

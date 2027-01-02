@@ -1,3 +1,5 @@
+import { ServiceFilter } from './ServiceFilter';
+import { NetworkReview } from './NetworkReview';
 import { BudgetViews, Logistics } from './Logistics';
 import type { OpenStudy } from './StudyPanel';
 import { useState } from 'react';
@@ -43,19 +45,7 @@ export function PlanningFilters({ data, report, budget, list }: Options & { list
                             ))}
                         </select>
                     ) : (
-                        <select
-                            aria-label="Jenis layanan"
-                            value={type}
-                            onChange={(e) => filter({ type: e.target.value })}
-                        >
-                            <option value="">Semua jenis</option>
-                            <option value="sat">Satelit baru</option>
-                            <option value="shared">Satelit bersama</option>
-                            <option value="sppg">SPPG baru</option>
-                            {data.audit.some((a) => a.active) && (
-                                <option value="alih">Alih layanan</option>
-                            )}
-                        </select>
+                        <ServiceFilter data={data} report={report} />
                     )}
                     {list && !report.logistics ? (
                         <select
@@ -96,7 +86,7 @@ export function PlanningFilters({ data, report, budget, list }: Options & { list
     );
 }
 
-export function Planning({ data, report, budget, study }: Options & { study: OpenStudy }) {
+export function Planning({ data, report, budget, study, kab, kec }: Options & { study: OpenStudy; kab:string; kec:string }) {
     const {
         state: { query, phase, through, type },
         filter,
@@ -107,9 +97,7 @@ export function Planning({ data, report, budget, study }: Options & { study: Ope
     const sat = rows.filter((r) => r.type === 'sat').length,
         newUnit = rows.filter((r) => r.type === 'sppg').length;
     const [tools, toggle] = useState(false);
-    const actions: [Parameters<OpenStudy>[0], string][] = budget
-        ? [['tarif', 'Tarif wilayah']]
-        : [
+    const actions: [Parameters<OpenStudy>[0], string][] = data.analysis ? [['bobot', 'Bobot prioritas']] : [
               ['pasokan', 'Pasokan satelit'],
               ['jarak', 'Pusat berdekatan'],
               ['3t', 'Wilayah 3T'],
@@ -123,6 +111,17 @@ export function Planning({ data, report, budget, study }: Options & { study: Ope
                 <Logistics report={report} study={study} />
             ) : (
                 <>
+                    {!budget && data.analysis && <NetworkReview data={data} kab={kab} kec={kec} query={query}/>}
+                    {budget && <div className="investment" aria-live="polite">
+                        <small>Investasi pembangunan</small>
+                        <strong>{money(result.cost)}</strong>
+                        <div className="investmentBar" aria-hidden="true">
+                           {(['sat','sppg','alih'] as const).map(t=><i key={t} style={{flex:rows.filter(r=>r.type===t).reduce((v,r)=>v+r.price,0),background:colors[t]}}/>)}
+                        </div>
+                        <span><i style={{background:colors.sat}}/>{fmt(sat)} satelit</span>
+                        <span><i style={{background:colors.sppg}}/>{fmt(newUnit)} SPPG baru</span>
+                        {result.count>sat+newUnit && <span>{fmt(result.count-sat-newUnit)} alih layanan</span>}
+                    </div>}
                     <div className="sectionTitle">
                         <h3>{budget ? 'Fase pembangunan' : 'Prioritas lokasi'}</h3>
                         {(!!phase || query || type || through) && (
@@ -174,33 +173,30 @@ export function Planning({ data, report, budget, study }: Options & { study: Ope
                             );
                         })}
                     </div>
-                    <div className="subtotal" aria-live="polite">
-                        <span>{budget ? 'Investasi pembangunan' : 'Cakupan usulan'}</span>
-                        <strong>{budget ? money(result.cost) : fmt(result.people) + ' murid'}</strong>
+                    {!budget && <div className="subtotal" aria-live="polite">
+                        <span>Cakupan usulan</span>
+                        <strong>{fmt(result.people) + ' murid'}</strong>
                         <small>
                             {fmt(sat)} satelit · {fmt(newUnit)} SPPG baru
                             {result.count > sat + newUnit
-                                ? ' · ' + fmt(result.count - sat - newUnit) + ' alih layanan'
+                                ? ' · ' + fmt(result.count - sat - newUnit) + ' SPPG eksisting mengambil alih'
                                 : ''}
                         </small>
-                    </div>
+                    </div>}
                     <div className="planActions">
                         <button
                             className="reportTools"
-                            aria-expanded={tools}
-                            onClick={() => toggle(!tools)}
+                            aria-expanded={budget ? undefined : tools}
+                            onClick={() => budget ? study('tarif') : toggle(!tools)}
                         >
-                            {budget ? 'Opsi pembangunan' : 'Analisis lanjutan'} <ChevronDown />
+                            {budget ? <>Tarif wilayah <ChevronRight /></> : <>Analisis lanjutan <ChevronDown /></>}
                         </button>
                     </div>
-                    {tools && (
+                    {tools && !budget && (
                         <div className="shortcuts">
-                            {!budget && (
-                                <small>
-                                    Bobot {data.settings.profile} · {fmt(data.held)} klaster di luar
-                                    rencana se-NTT
-                                </small>
-                            )}
+                            <small>
+                                Bobot {data.settings.profile} · {fmt(data.held)} {data.analysis ? 'SD' : 'klaster'} belum dialokasikan se-NTT
+                            </small>
                             {actions.map(([key, t]) => (
                                 <button key={key} onClick={() => study(key)}>
                                     {t}

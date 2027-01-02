@@ -159,9 +159,11 @@ dialog.locationTable::backdrop {
     flex: 1;
     min-height: 0;
     scrollbar-width: thin;
+    scrollbar-gutter: stable;
 }
 .locationTable table {
     width: 100%;
+    table-layout: fixed;
     font-size: 13px;
     text-align: left;
     border-collapse: separate;
@@ -169,15 +171,16 @@ dialog.locationTable::backdrop {
     font-variant-numeric: tabular-nums;
 }
 .locationTable :is(th, td) {
-    white-space: nowrap;
     padding: 9px 12px;
     border: 0;
     border-bottom: 1px solid var(--line);
     vertical-align: middle;
 }
+.locationTable td {
+    overflow-wrap: anywhere;
+}
 .locationTable :is(th, td):first-child {
     padding-left: 20px;
-    min-width: 235px;
 }
 .locationTable :is(th, td):last-child {
     position: sticky;
@@ -199,21 +202,23 @@ dialog.locationTable::backdrop {
     background: #f0f4fa;
 }
 .locationTable th:last-child {
+    width: 64px;
     z-index: 2;
+}
+.locationTable td:first-child :is(button, small) {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .locationTable td:first-child button {
     text-align: left;
-    display: block;
-    max-width: clamp(260px, 31vw, 600px);
-    overflow: hidden;
-    text-overflow: ellipsis;
     color: #334ab6;
     font-weight: 600;
-    white-space: nowrap;
 }
 .locationTable td:first-child small {
     font-size: 12px;
-    display: block;
     color: #606f88;
     margin-top: 3px;
 }
@@ -248,9 +253,18 @@ dialog.locationTable::backdrop {
 .locationTable footer div {
     white-space: nowrap;
 }
+.locationTable footer [aria-live] {
+    min-width: 22ch;
+    text-align: center;
+}
 .locationTable button:disabled {
     opacity: 0.35;
     cursor: default;
+}
+@media (max-width: 1150px) {
+    .locationTable :is(th, td) {
+        padding-inline: 8px;
+    }
 }
 @media (max-width: 680px) {
     dialog.locationTable[open] {
@@ -294,14 +308,13 @@ dialog.locationTable::backdrop {
     }
     .locationTable :is(th, td):first-child {
         padding-left: 12px;
-        min-width: 190px;
-    }
-    .locationTable td:first-child button {
-        max-width: 49vw;
     }
     .locationTable :is(th, td):last-child {
         padding-right: 9px;
         padding-left: 7px;
+    }
+    .locationTable th:last-child {
+        width: 50px;
     }
 }
 .omittedSchools {

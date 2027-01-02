@@ -11,6 +11,18 @@ const { chromium } = require('playwright'),
         p.on('pageerror', (e) => errors.push(e.message));
         const table = p.locator('dialog.locationTable[open]'),
             button = p.locator('.openLocations');
+        const columnPositions = () =>
+            table.locator('thead th, footer button').evaluateAll((elements) =>
+                elements.map((el) => {
+                    const { x, width } = el.getBoundingClientRect();
+                    return [x, width];
+                }),
+            );
+        const nextPage = async () => {
+            const before = await columnPositions();
+            await table.locator('[aria-label="Halaman berikutnya"]').click();
+            assert.deepEqual(await columnPositions(), before, 'Columns and arrows moved on pagination');
+        };
         const wait = (ms) => p.waitForTimeout(ms);
         const camera = async () => {
             await wait(500);
@@ -46,28 +58,37 @@ const { chromium } = require('playwright'),
         console.log('Map stable', view, min, max);
         await button.click();
         assert.equal(await table.locator('tbody tr').count(), 50);
-        await table.locator('[aria-label="Halaman berikutnya"]').click();
+        await nextPage();
         assert.match(await table.locator('footer').innerText(), /51/);
         await table.locator('[aria-label="Perbesar tabel"]').click();
         assert((await table.boundingBox()).height > 800);
+        await nextPage();
+        await nextPage();
         await p.keyboard.press('Escape');
         assert.equal(await table.count(), 0);
         assert.deepEqual(await camera(), view);
         await p.locator('.expandMap').click();
         assert.deepEqual(await camera(), view);
         await p.keyboard.press('t');
-        await table.locator('input').fill('K152');
+        // The optimiser can retire individual sites between plan revisions.
+        const plan = await (await p.request.get(url + '/plans/1')).json();
+        const satellite = plan.list.find((site) => site.type === 'sat');
+        assert.match(satellite.code, /^K\d+$/);
+        await table.locator('input').fill(satellite.code);
         assert.equal(await table.locator('tbody tr').count(), 1);
         await table.locator('.tableFocus').click();
         assert.equal(await table.count(), 0);
         console.log('Focus', await p.locator('.focusLabel').innerText());
-        assert.match(await p.locator('.focusLabel').innerText(), /K152/);
+        assert.match(await p.locator('.focusLabel').innerText(), new RegExp('\\b' + satellite.code + '\\b'));
         await p.keyboard.press('Escape');
         await p.goto(url + '/peta?plan=1');
         await p.locator('.tabs button').nth(1).click();
         await button.click();
+        await nextPage();
+        const schoolColumns = await columnPositions();
         await table.locator('input').fill('50300846');
         assert.equal(await table.locator('tbody tr').count(), 0);
+        assert.deepEqual(await columnPositions(), schoolColumns);
         assert.match(await table.locator('.omittedSchools').innerText(), /Merger/);
         await table.locator('input').fill('50300438');
         assert.equal(await table.locator('tbody tr').count(), 1);
@@ -84,6 +105,7 @@ const { chromium } = require('playwright'),
         await p.locator('.tabs button').nth(2).click();
         await button.click();
         assert.match(await table.locator('thead').innerText(), /Kapasitas/i);
+        await nextPage();
         await table.locator('[aria-label="Tutup tabel"]').click();
         for (const [route, label] of [
             ['/analisis?plan=1', 'Analisis'],
@@ -93,6 +115,7 @@ const { chromium } = require('playwright'),
             await p.goto(url + route);
             await button.click();
             assert.match(await table.locator('h2').innerText(), new RegExp(label));
+            await nextPage();
             await table.locator('[aria-label="Perbesar tabel"]').click();
             await p.keyboard.press('Escape');
         }
@@ -108,6 +131,7 @@ const { chromium } = require('playwright'),
         await p.goto(url + '/peta?plan=1');
         await button.click();
         await table.locator('[aria-label="Perbesar tabel"]').click();
+        await nextPage();
         const box = await table.boundingBox();
         assert(box.width <= 390 && box.height <= 844 && box.height >= 765);
         assert.deepEqual(errors, []);

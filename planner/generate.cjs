@@ -1,7 +1,24 @@
-// The same planning functions used by the offline Atlas, evaluated once on the server.
+// The archived engine below replays explicit transfers tied to the old cluster IDs.
 const fs = require('node:fs'),
     path = require('node:path'),
     assert = require('node:assert/strict');
+const settings = {
+    sat: 900,
+    hub: 2400,
+    profile: 'Seimbang',
+    transfers: [],
+    ...(process.argv[2] ? JSON.parse(fs.readFileSync(0, 'utf8')) : {}),
+};
+if (!settings.transfers.length && process.argv[2] !== '--legacy-json') {
+    const replay = process.argv[2] === '--replay-json';
+    const plan = require('./service-network.cjs')(settings, { replay });
+    if (replay || process.argv[2] === '--json') process.stdout.write(JSON.stringify(plan));
+    else {
+        fs.writeFileSync(path.join(__dirname, '../storage/app/default.json'), JSON.stringify(plan));
+        console.log(plan.totals, plan.analysis.direct, plan.analysis.rejected);
+    }
+    return;
+}
 const dir = path.join(__dirname, 'source');
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
 const engine = ['roads', 'regional', 'priority', 'budget', 'remote', 'shared-sites', 'central-review']
@@ -27,13 +44,6 @@ const { sample, network, verification } = require('./source/enrollment.cjs').cur
 const roads = JSON.parse(read('roads.json'));
 const freight = require('./source/freight-roads.cjs')(roads, network, sample);
 const idx = makeRoadIndex(roads);
-const settings = {
-    sat: 900,
-    hub: 2400,
-    profile: 'Seimbang',
-    transfers: [],
-    ...(process.argv[2] ? JSON.parse(fs.readFileSync(0, 'utf8')) : {}),
-};
 const schools = network.schools.concat(
     sample.map((s) => ({
         ...s,
@@ -83,6 +93,7 @@ const list = plan.full.rows.map((r) => ({
     monthly: r.rate.monthly ?? null,
     kg: r.rate.kg ?? null,
     mode: r.direct ? null : modeName(r.rate.log),
+    checkAccess: !r.direct && r.route?.mode === 'check',
     access: r.route?.reason,
     sourceDistance: r.direct ? null : round(km(r.site, r.original)),
     replaced: r.shared?.codes ?? r.group?.rows.map((o) => o.code),
@@ -148,6 +159,16 @@ for (const r of list) {
     );
 }
 assert.ok(units.every((u) => u.remaining >= 0 && u.used + u.remaining === u.capacity));
+// Held satellites also reserve production even when they are not in the budget.
+const loads = new Map();
+for (const r of model.selected) {
+    if (!r.link) continue;
+    const supplier = r.link.unit;
+    assert.ok(supplier.codes.includes(r.code));
+    loads.set(supplier, (loads.get(supplier) || 0) + r.n);
+}
+for (const u of model.facilities) assert.equal(u.directN + (loads.get(u) || 0), u.n, u.code);
+assert.equal(new Set(units.flatMap((u) => u.satellites)).size, model.selected.filter(r => r.link).length);
 assert.ok(list.every((r) => r.type !== 'sat' || r.pupils <= 600));
 assert.equal(
     audit.filter((t) => t.active).length,
@@ -155,7 +176,8 @@ assert.equal(
     'Pilihan alih tidak sesuai rencana',
 );
 const data = {
-    plannerVersion: 'verified-v2',
+    plannerVersion: 'network-v3',
+    optimization: model.execution.review.optimization,
     verification,
     inactiveSchools: require('./source/status.json').excluded,
     settings,
@@ -173,7 +195,7 @@ const data = {
         cost: plan.cost,
     },
 };
-if (process.argv[2] === '--json') process.stdout.write(JSON.stringify(data));
+if (process.argv[2]) process.stdout.write(JSON.stringify(data));
 else {
     assert.equal(
         data.totals.cost,

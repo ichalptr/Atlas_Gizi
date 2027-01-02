@@ -84,9 +84,9 @@ function freightEditor(scope,opt,apply){
  const rest=opt.rates.filter(r=>r!==rule);
  const parent=siteRate(scope,{...opt,rates:rest});
  const inherited=rule?.log||parent.settings;
- const active=tentative&&inherited.mode==='road'?{...inherited,mode:'auto'}:inherited;
+ const active=automaticFreight(inherited);
  const field=(id,label,val,placeholder='')=>`<label class="fld">${label}<input id="${id}" type="text" inputmode="numeric" autocomplete="off" value="${val??''}" placeholder="${esc(placeholder)}"></label>`;
- openModal('Anggaran · '+rateLabel(scope),'Tarif wilayah',`
+ openModal('Anggaran · '+esc(rateLabel(scope)),'Tarif wilayah',`
  <form id="freightForm" novalidate>
   ${regional?field('areaPrice','Pembangunan per satelit (juta Rp)',rule?.sat,'Ikuti '+parent.origin+' · '+moneyM(parent.price)):''}
   <div class="freight-sub"><b>Pengiriman per bulan</b><button id="restoreRate" type="button" class="action">${regional?'Reset ke tarif induk':'Nilai awal'}</button></div>
@@ -97,12 +97,11 @@ function freightEditor(scope,opt,apply){
   </div><div id="loadSummary" class="details"></div>
   <fieldset id="modeChoices"><legend>Estimasi ongkir · ${fmt(rows.length)} satelit${tentative?' · usulan terpisah':''}</legend>
    <label class="mode-row"><input type="radio" name="mode" value="auto" ${active.mode==='auto'?'checked':''}><span>Otomatis${tentative?' · Darat + Laut':''}</span><b id="estimate-auto"></b></label>
-   ${Object.entries(freightModes).map(([key,name])=>`<label class="mode-row"><input type="radio" name="mode" value="${key}" ${key===active.mode?'checked':''}><span>${name}</span><b id="estimate-${key}"></b></label>`).join('')}
+   <p class="details">Moda mengikuti jaringan darat dan penyeberangan. Tarif drone hanya untuk pembanding Semau. Pratinjau memakai lokasi dan jumlah murid saat ini.</p>
   </fieldset>
   <div class="freight-grid">
    ${Object.keys(freightModes).map(k=>field('f-'+k,freightModes[k]+(k==='road'?' (Rp/rit)':' (Rp/kg)'),active[k])).join('')}
   </div>
-  <label class="freight-check"><input id="withRoad" type="checkbox" ${active.plusRoad?'checked':''}> Tambahkan angkutan darat</label>
   ${field('fMaintenance','Perawatan per satelit (Rp/bulan)',active.maintenance,'Opsional · kosong jika belum diketahui')}
   <p id="freightError" role="alert" hidden></p>
   <div id="freightPreview" aria-live="polite"></div>
@@ -130,14 +129,7 @@ function freightEditor(scope,opt,apply){
   update();
  };
  function update(){
-  if(tentative){
-   $('estimate-road').parentElement.hidden=true;
-   if(form.elements.mode.value==='road')form.elements.mode.value='auto';
-  }
-  const mode=form.elements.mode.value;
-  if(mode==='road'||mode==='auto')$('withRoad').checked=false;
-  const plusRoad=$('withRoad').checked;
-  $('withRoad').parentElement.hidden=mode==='road'||mode==='auto';
+  const mode='auto',plusRoad=false;
   const fixed=$('weightBasis').value==='shipment',raw=$('fWeight').value.trim().replace(',','.');
   const weight=/^\d+(\.\d{1,3})?$/.test(raw)?Number(raw):NaN;
   $('fDays').disabled=fixed;
@@ -145,7 +137,7 @@ function freightEditor(scope,opt,apply){
   for(const [key,id] of Object.entries(inputs))log[key]=read(id);
   if(fixed)log.days=active.days;
   for(const key of Object.keys(freightModes)){
-   const visible=mode==='auto'&&(key==='road'||key==='sea')||key===mode||key==='road'&&plusRoad;
+   const visible=key!=='air';
    $('f-'+key).parentElement.hidden=!visible;
    if(!visible&&!(log[key]>0&&log[key]<=freightLimits[key]))$('f-'+key).value=log[key]=active[key];
   }
@@ -153,10 +145,6 @@ function freightEditor(scope,opt,apply){
   const ok=(sat===null||validUnitCost(sat))&&validFreight(log);
   error.hidden=ok;
   error.textContent=ok?'':'Periksa tarif dan jumlah. Berat harus positif dengan maksimal tiga desimal, hingga 100 kg per 100 porsi atau 10.000 kg per kirim. Maksimal 31 hari dan 100 pengiriman. Perawatan boleh nol.';
-  for(const key of Object.keys(freightModes)){
-   $('estimate-'+key).previousElementSibling.textContent=modeName({...log,mode:key});
-   $('estimate-'+key).textContent=ok&&rows.length?rp(rows.reduce((sum,r)=>sum+shippingCost(r.n,log,key).transport,0)):'—';
-  }
   const auto=ok?regionTotals(rows.map(r=>({rate:siteRate(r.site,{sat:opt.sat,log:{...log,mode:'auto'}},r.n,r.route)}))):null;
   $('estimate-auto').textContent=auto?.priced?(auto.priced<rows.length?auto.priced+'/'+rows.length+' · ':'')+rp(auto.transport):'—';
   const volume=ok?rows.reduce((n,r)=>n+shippingCost(r.n,log).kg,0):0;
@@ -182,7 +170,6 @@ function freightEditor(scope,opt,apply){
   for(const [key,id] of Object.entries(inputs))$(id).value=f[key]??'';
   $('weightBasis').value=f.kgTrip==null?'pupils':'shipment';
   $('fWeight').value=f.kgTrip??f.kgPer100;
-  form.elements.mode.value=f.mode;$('withRoad').checked=f.plusRoad;
   custom=false;update();
  };
  form.onsubmit=e=>{
@@ -196,13 +183,15 @@ function freightEditor(scope,opt,apply){
  update();
 }
 function wireFreight(b,regions,opt,apply){
- const open=scope=>freightEditor({...scope,directCost:scope.rows.filter(r=>r.direct).reduce((n,r)=>n+r.rate.price,0),rows:scope.rows.filter(r=>!r.direct),islands:b.islands.filter(r=>(!scope.kab||scope.kab===r.site.kab)&&(!scope.district||scope.district===r.site.district))},opt,apply);
+ const open=scope=>workspace.network?networkTariff(scope.kab,scope.district,opt,apply):freightEditor({...scope,directCost:scope.rows.filter(r=>r.direct).reduce((n,r)=>n+r.rate.price,0),rows:scope.rows.filter(r=>!r.direct),islands:b.islands.filter(r=>(!scope.kab||scope.kab===r.site.kab)&&(!scope.district||scope.district===r.site.district))},opt,apply);
  if($('islandCSV'))$('islandCSV').onclick=()=>csv('Usulan lintas pulau.csv',[
   ['Klaster','Kabupaten','Kecamatan','Sekolah','Kandidat SPPG','Moda','Akses','Kg per kirim','Kg per bulan','Estimasi pengiriman Rp per bulan','Status'],
   ...b.islands.map(r=>[r.code,r.site.kab,r.site.district,r.site.name,r.original.code,modeName(r.rate.log),r.route.reason,r.rate.perTrip,r.rate.kg,r.rate.transport,'Perlu verifikasi, di luar anggaran'])]);
  $('editFreight').onclick=()=>{
-  if(!geoKab&&geoKec&&regions.length!==1){$('territoryCosts').open=true;$('territoryCosts').scrollIntoView({block:'center'});return}
-  open(!geoKab&&geoKec?regions[0]:{kab:geoKab,district:geoKec,rows:b.full.rows});
+  if(workspace.network)return networkTariff(geoKab,geoKec,opt,apply);
+  const scope=tariffScope(studyRegions(),geoKab,geoKec);
+  if(!scope)return unknownTariffScope();
+  open({...scope,rows:b.full.rows});
  };
  $('territoryCosts').onclick=e=>{
   const btn=e.target.closest('button');if(!btn)return;

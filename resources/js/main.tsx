@@ -16,3 +16,7 @@ createInertiaApp({
     progress: { color: '#78a9ff', showSpinner: false },
 });
 import './studio.css';
+import './atlas-ui.css';
+import './interactions.css';
+import './measurement/measure.css';
+import './interface.css';

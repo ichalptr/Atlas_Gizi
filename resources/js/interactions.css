@@ -1,0 +1,481 @@
+/* Contextual service selection, rendered above both the map and the drawer. */
+.serviceTrigger {
+    justify-content: space-between;
+    min-width: 0;
+    height: 35px;
+    gap: 4px;
+    padding: 0 10px 0 12px;
+    border-radius: 9px;
+    border: 1px solid #d8e3eb;
+    color: #36536a;
+    font-size: 13px;
+    background: white;
+}
+.serviceTrigger span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.serviceTrigger svg {
+    flex-shrink: 0;
+}
+.serviceTrigger[data-active='true'],
+.serviceTrigger:hover:not(:disabled),
+.serviceTrigger[aria-expanded='true'] {
+    border-color: #5bbfb0;
+    background: #e8faf6;
+    color: #05665c;
+}
+.serviceTrigger[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+}
+dialog.serviceMenu[open] {
+    position: fixed;
+    inset: auto;
+    z-index: 50;
+    margin: 0;
+    border: 1px solid #dbe8ee;
+    background: white;
+    border-radius: 16px;
+    width: min(360px, calc(100vw - 20px));
+    height: fit-content;
+    max-height: calc(100dvh - 24px);
+    padding: 0;
+    color: #132d43;
+    box-shadow:
+        0 16px 55px #031e3730,
+        0 1px 4px #0b395012;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.serviceMenu::backdrop {
+    background: #102b3e10;
+}
+.serviceMenu > div {
+    padding: 6px;
+}
+.serviceMenu h4 {
+    font: 600 11px/1.4 var(--font);
+    letter-spacing: 0.65px;
+    text-transform: uppercase;
+    color: #577086;
+    margin: 4px 10px 3px;
+    padding-top: 8px;
+    border-top: 1px solid #e1ebef;
+}
+.serviceMenu button {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 20px 1fr auto 16px;
+    padding: 8px;
+    gap: 9px;
+    border-radius: 10px;
+    text-align: left;
+    font-size: 13px;
+}
+.serviceMenu button > svg {
+    color: #157674;
+}
+.serviceMenu button > b {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: #42617b;
+}
+.serviceMenu button small {
+    display: block;
+    font-size: 12px;
+    line-height: 1.26;
+    margin-top: 2px;
+    color: #556b7e;
+}
+.serviceMenu button:hover:enabled {
+    background: #f0f6fa;
+    color: var(--ink);
+}
+.serviceMenu button[aria-pressed='true'] {
+    color: #045d58;
+    background: #def7f1;
+}
+.serviceMenu button:disabled {
+    opacity: 0.55;
+}
+.serviceMenu button:focus-visible {
+    outline-color: #008578;
+}
+.studio .resultBar,
+.savedFeedback {
+    display: flex;
+    align-items: center;
+    background: #0c2a40f5;
+    color: #fff;
+    gap: 12px;
+    padding: 10px 12px 10px 16px;
+    border-radius: 14px;
+    box-shadow: var(--float);
+    font-size: 13px;
+}
+.studio .resultBar {
+    position: absolute;
+    left: var(--gap);
+    bottom: 78px;
+    max-width: calc(100% - 92px);
+    pointer-events: auto;
+}
+.resultBar > svg,
+.savedFeedback svg {
+    color: #6de9cc;
+    flex: none;
+}
+.resultBar span {
+    min-width: 0;
+}
+.resultBar b,
+.resultBar small {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+.resultBar small {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: #c5dfed;
+}
+.resultBar button {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    padding: 7px;
+    background: #ffffff18;
+    color: white;
+}
+.resultBar button:hover:not(:disabled) {
+    color: #fff;
+    background: #ffffff38;
+}
+@container map-canvas (max-width: 690px) {
+    .studio .resultBar {
+        bottom: 106px;
+        padding: 9px 10px;
+        gap: 10px;
+        max-width: calc(100% - 74px);
+    }
+    .studio .resultBar > svg {
+        display: none;
+    }
+}
+.savedFeedback {
+    position: fixed;
+    z-index: 15;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 94vw;
+    pointer-events: none;
+}
+.archiveNotice {
+    flex: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 5px 8px;
+    color: #723c08;
+    font-size: 12px;
+    background: #fff3da;
+    border-bottom: 1px solid #f7ddb1;
+}
+.archiveNotice a {
+    color: #004f59;
+    font-weight: 600;
+}
+.studio .mapBeacon {
+    pointer-events: none;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 0;
+    height: 0;
+}
+.mapBeacon i {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    background: #17e6c6;
+    box-shadow:
+        0 0 0 5px #053453,
+        0 0 0 7px #fff,
+        0 0 0 16px #0c3c633d;
+}
+.mapBeacon.edge i {
+    background: #0b334b;
+    box-shadow: 0 0 0 4px #fff;
+    transform: rotate(var(--angle));
+}
+.mapBeacon.edge i::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 0;
+    left: 6px;
+    top: 3px;
+    border: 5px solid transparent;
+    border-left: 7px solid #6fffe5;
+}
+.mapBeacon b {
+    position: absolute;
+    bottom: 21px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    background: #07273e;
+    border-radius: 7px;
+    padding: 5px 10px;
+    border: 2px solid white;
+    color: white;
+    box-shadow: var(--float);
+}
+.studio .records article.fromMap .record,
+.studio .records article .record:hover,
+.studio .records article .record:focus-visible {
+    box-shadow: inset 3px 0 var(--accent);
+    background: #e9f8f6;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .serviceMenu[open],
+    .resultBar,
+    .pricePreview,
+    .mapBeacon b {
+        animation: revealAtlas 0.18s ease-out;
+    }
+    .mapBeacon:not(.edge) i {
+        animation: beaconPulse 0.9s ease-out 2;
+    }
+    .studio .records article .record,
+    .profilePicker button,
+    .serviceTrigger,
+    .studio button.focusAction,
+    .serviceMenu button {
+        transition:
+            background-color 0.16s,
+            box-shadow 0.16s;
+    }
+    .weightPreview i {
+        transition: width 0.35s ease-in-out;
+    }
+    @keyframes revealAtlas {
+        from {
+            opacity: 0.25;
+            translate: 0 5px;
+        }
+        to {
+            opacity: 1;
+            translate: 0 0;
+        }
+    }
+    @keyframes beaconPulse {
+        50% {
+            box-shadow:
+                0 0 0 5px #053453,
+                0 0 0 7px #fff,
+                0 0 0 24px #03406312;
+        }
+    }
+}
+
+/* Show the impact of editing costs and weights before running the planner. */
+dialog:has(.settingsBody) {
+    width: min(470px, 100%);
+    color: var(--ink);
+    box-shadow: -10px 0 45px #071d3422;
+}
+dialog:has(.settingsBody)::backdrop {
+    background: #0a203857;
+    backdrop-filter: blur(3px);
+}
+dialog:has(.settingsBody) .drawerTitle small {
+    color: var(--accent);
+}
+dialog:has(.settingsBody) .drawerTitle h2 {
+    font-weight: 600;
+    letter-spacing: -0.6px;
+    margin-top: 3px;
+}
+dialog:has(.settingsBody) .drawerActions {
+    border-top: 1px solid var(--line);
+    padding: 14px;
+    gap: 10px;
+}
+dialog:has(.settingsBody) .drawerActions button {
+    border-radius: 10px;
+    white-space: nowrap;
+    min-height: 42px;
+    padding: 10px 15px;
+    justify-content: center;
+}
+dialog:has(.settingsBody) .drawerActions button:first-child {
+    flex: 0 0 26%;
+    background: #eef3f8;
+    color: var(--ink);
+}
+dialog:has(.settingsBody) .drawerActions button:last-child:enabled {
+    background: #00746c;
+}
+dialog:has(.settingsBody) .drawerActions button:last-child:hover:enabled {
+    background: #065650;
+}
+dialog:has(.settingsBody) .drawerActions svg {
+    position: static;
+}
+.settingsBody .link {
+    font-size: 13px;
+    color: #006e68;
+}
+.settingsBody .link:disabled,
+.settingsBody button:disabled {
+    color: #8394a4;
+}
+.settingsBody > .link {
+    margin-bottom: 12px;
+    display: inline-block;
+}
+.pricePreview {
+    display: grid;
+    gap: 6px;
+    background: linear-gradient(115deg, #0b2d44, #095357);
+    color: #fff;
+    padding: 17px 19px;
+    border-radius: 14px;
+}
+.pricePreview span {
+    font-size: 13px;
+    color: #c0e5ec;
+}
+.pricePreview strong {
+    font-size: clamp(20px, 6vw, 28px);
+    letter-spacing: -0.7px;
+    font-variant-numeric: tabular-nums;
+}
+.pricePreview small {
+    color: #85f1db;
+    font-size: 13px;
+}
+.settingsLine,
+.pendingChanges,
+.settingsMore {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin: 22px 0 13px;
+}
+.settingsLine h3 {
+    margin: 0;
+    font-weight: 600;
+}
+.settingsBody .cds--text-input {
+    border-radius: 8px;
+    border: 1px solid #ccdae5;
+    background: #f7fafc;
+}
+.profilePicker {
+    display: flex;
+    flex-wrap: wrap;
+    background: #edf3f6;
+    border-radius: 10px;
+    padding: 4px;
+    gap: 3px;
+}
+.profilePicker button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 8px 5px;
+    border-radius: 7px;
+    font-size: 13px;
+    gap: 3px;
+}
+.profilePicker button[aria-pressed='true'] {
+    background: white;
+    color: var(--accent);
+    box-shadow: 0 1px 4px #0b25351c;
+    font-weight: 600;
+}
+.weightPreview {
+    display: grid;
+    gap: 12px;
+    padding: 17px 2px 4px;
+}
+.weightPreview > div {
+    display: grid;
+    grid-template-columns: 88px 1fr 54px;
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+}
+.weightPreview > div div {
+    background: #ecf2f6;
+    border-radius: 5px;
+    height: 7px;
+}
+.weightPreview i {
+    display: block;
+    height: 100%;
+    background: #088477;
+    border-radius: inherit;
+}
+.weightPreview b {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.settingsMore {
+    border-block: 1px solid var(--line);
+    padding-block: 15px;
+    width: 100%;
+    font-weight: 500;
+}
+.pendingChanges {
+    background: #fff4dc;
+    color: #764700;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+@media (min-width: 761px) {
+    .top .actions .export {
+        width: 110px;
+        white-space: nowrap;
+    }
+}
+@media (max-width: 760px) {
+    .top .actions .export {
+        width: 36px;
+        min-width: 36px;
+        padding: 0;
+    }
+    .top .actions .export svg {
+        right: 10px;
+    }
+    .top .actions .export span {
+        display: none;
+    }
+}
+@media (max-width: 480px) {
+    dialog:has(.settingsBody) .scroll {
+        padding: 16px;
+    }
+    .profilePicker button svg,
+    .settingsLine svg {
+        display: none;
+    }
+    .profilePicker button {
+        font-size: 12px;
+    }
+}
+@media (max-width: 370px) {
+    dialog:has(.settingsBody) .drawerActions svg {
+        display: none;
+    }
+}

@@ -122,15 +122,23 @@ function loadRegional(){
  d=regionalData(original,config);run=locationPlan(d,budgetOptions,weights,DB.freightAccess,getRoads());geoFocus='';
  $('kabZoom').innerHTML='<option value="">Kabupaten/kota</option>'+DB.province.regions.map(x=>'<option>'+esc(x.name)+'</option>').join('');
  const query=new URLSearchParams(location.search);
- if(d.schools.some(x=>x.kab===query.get('kab')))geoKab=query.get('kab');
- if(d.schools.some(x=>(!geoKab||x.kab===geoKab)&&x.district===query.get('kec')))geoKec=query.get('kec');
+ const scope=tariffScope(studyRegions(),query.get('kab')||'',query.get('kec')||'');
+ geoKab=scope?.kab??(query.get('kab')||'');
+ geoKec=query.get('kec')||'';
  $('kabZoom').value=geoKab;
  $('kabZoom').onchange=e=>{geoKab=e.target.value;geoKec='';regionalOptions();changeRegion()};
  $('kecZoom').onchange=e=>{geoKec=e.target.value;changeRegion()};
  regionalOptions();
 }
+function studyRegions(){
+ if(workspace.network)return workspace.network.regions;
+ const regions=Object.create(null);
+ for(const s of d.schools)(regions[s.kab]??=[]).push(s.district);
+ return regions;
+}
 function regionalOptions(){
- const keys=[...new Set(d.schools.filter(s=>!geoKab||s.kab===geoKab).map(s=>s.district))].sort();
+ const regions=studyRegions();
+ const keys=[...new Set(geoKab?(Object.hasOwn(regions,geoKab)?regions[geoKab]:[]):Object.values(regions).flat())].sort();
  $('kecZoom').innerHTML='<option value="">Kecamatan</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('');
  $('kecZoom').value=geoKec;
 }
@@ -214,20 +222,7 @@ function renderRegional(){
  if(keepPlan)openFinalMap(keepPlan);
 }
 function regionalSettings(){
- const field=(k,t,max,step=1)=>input(k,t,d.config[k],'type="number" min="'+step+'" max="'+max+'" step="'+step+'" required');
- openModal('Perencanaan NTT','Parameter klaster','<form id="nttForm">'+
- '<div class="capacity-note"><b>Kapasitas produksi harian</b><p>Satelit maksimal 600 porsi untuk seluruh SD dalam klaster. Satu porsi per murid, tanpa batas minimum.</p><p>SPPG melayani sekolah terdekat lebih dulu. Produksi langsung dan pasokan satelit berbagi kapasitas yang sama.</p></div><div class="formgrid">'+
- input('centralCapacity','Porsi harian per SPPG',productionCap(d.config),'type="number" min="2500" max="3000" step="1" required')+
- field('direct','Radius langsung SPPG (km)',30,.1)+field('radius','Radius satelit (km)',10,.1)+field('supplyMax','SPPG ke satelit (km)',200,.1)+field('estimate','Murid per SD tanpa data',10000)+
- input('spacing','Target jarak antarpusat (km)',d.config.spacing,'type="number" min="0" max="10" step="0.1" required')+
- '<p class="wide details">Jarak antarpusat adalah target untuk dapur satelit. Sistem mempertahankan cakupan, kapasitas dan batas radius saat memilih lokasi. Isi 0 untuk membandingkan dengan penempatan awal.</p>'+
- '<p class="wide details">Estimasi awal 200 murid hanya berlaku jika jumlah siswa belum tersedia. Angka resmi dan hasil survei tidak berubah. Sekolah dengan catatan 0 murid dikeluarkan dari alokasi.</p></div><div class="modal-actions"><button class="ghost" type="button" id="restoreGeo">Nilai awal</button><button class="primary">Hitung ulang</button></div></form>');
- $('restoreGeo').onclick=()=>{for(const [k,v] of Object.entries(regionDefaults))$('nttForm').elements[k].value=v};
- $('nttForm').onsubmit=e=>{
-  e.preventDefault();const config={...d.config,...Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,+v]))};
-  try{planStorage.setItem(geoKey,JSON.stringify({...config,compact:undefined,omitPending:false}))}catch{}
-  d=regionalData(d.original,config);run=locationPlan(d,budgetOptions,weights,DB.freightAccess,getRoads());geoFocus='';$dlg.close();renderRegional();
- };
+ networkParameters();
 }
 function regionalList(){
  if(resultMap)return showResultList();

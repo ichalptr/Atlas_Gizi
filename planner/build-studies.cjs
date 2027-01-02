@@ -24,6 +24,7 @@ data.network = network;
 data.enrollmentUrl =
     'https://referensi.data.kemendikdasmen.go.id/residu/pesertadidik/wilayah/240114/3?bentuk=SD&jenjang=Dikdas';
 for (const name of ['roads', 'relief', 'province']) data[name] = JSON.parse(src(name + '.json'));
+save('measure-ntt.bin', require('./source/measure-network.cjs')(data.roads));
 data.freightAccess = require('./source/freight-roads.cjs')(data.roads, network, sample);
 save('network.js', 'const DB=' + JSON.stringify(data) + ';\n');
 save('leaflet.js', study('vendor/leaflet.js'));
@@ -39,6 +40,7 @@ const engine = [
     'central-review',
 ].map((f) => src(f + '.js'));
 const panels = [
+    'network',
     'boot',
     'remote-ui',
     'atlas',

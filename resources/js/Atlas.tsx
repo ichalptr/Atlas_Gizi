@@ -1,3 +1,5 @@
+import { ServiceFilter, ResultBar, filterTitle } from './ServiceFilter';
+import { useMeasure } from './measurement/Measure';
 import { Divider, useWorkspace, type MapMemory } from './Workspace';
 import { useRef, useState, useMemo, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
@@ -5,6 +7,8 @@ import { Button, Search, InlineLoading } from '@carbon/react';
 import {
     Settings,
     Download,
+    Checkmark,
+    WarningAlt,
     Map as MapIcon,
     Location,
     Wallet,
@@ -15,11 +19,17 @@ import {
     UserMultiple,
     Delivery,
     Menu,
+    Moon,
+    Light,
     ChevronLeft,
+    Restaurant,
+    Network_3,
     Close,
 } from '@carbon/icons-react';
 import {
     type Props,
+    sum,
+    supplyLabel,
     type Data,
     type Point,
     colors,
@@ -31,6 +41,8 @@ import {
     kind,
     label,
     download,
+    schoolStatus,
+    serviceLabel,
 } from './types';
 import { Inspector, Controls } from './Panels';
 import { StudyPanel, type OpenStudy, type Study } from './StudyPanel';
@@ -40,6 +52,7 @@ import { DirectorySummary } from './DirectorySummary';
 import { Planning, PlanningFilters, FocusButton } from './Planning';
 import { monthlyCost } from './Logistics';
 import { useReport } from './useReport';
+import { MapSummary, PhaseTimeline } from './MapSummary';
 const Distribution = lazy(() => import('./Distribution'));
 const nav = [
     ['peta', 'Peta distribusi', MapIcon],
@@ -56,6 +69,12 @@ export default function Atlas(props: Props) {
     const { id } = props;
     const [state, setState] = useState<{ id: number; data: Data } | null>(null),
         [error, setError] = useState(false);
+    const [saved, setSaved] = useState<number>();
+    useEffect(() => {
+        if (!saved || state?.id !== saved) return;
+        const timer = window.setTimeout(() => setSaved(undefined), 3600);
+        return () => window.clearTimeout(timer);
+    }, [saved, state?.id]);
     useEffect(() => {
         const c = new AbortController();
         setError(false);
@@ -83,11 +102,25 @@ export default function Atlas(props: Props) {
                 <InlineLoading description="Memuat Atlas Gizi…" />
             </div>
         );
-    return <Dashboard key={id} {...props} data={state.data} />;
+    return <Dashboard key={id} {...props} data={state.data} saved={saved === id} onSaved={setSaved} />;
 }
-function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
+function Dashboard({ data, id, primaryId, section, saved, onSaved }: Props & { data: Data; saved: boolean; onSaved: (id: number) => void }) {
     const query = new URLSearchParams(location.search);
     const desk = useWorkspace();
+    const [dark, setDark] = useState(() => {
+        const preferred = matchMedia('(prefers-color-scheme: dark)').matches;
+        try {
+            const saved = localStorage.getItem('atlas.theme');
+            return saved ? saved === 'dark' : preferred;
+        } catch {
+            return preferred;
+        }
+    });
+    function changeTheme(value: boolean) {
+        setDark(value);
+        try {localStorage.setItem('atlas.theme',value?'dark':'light');} catch { /* Session only */ }
+    }
+    const measure = useMeasure();
     const { dir, setDir } = desk;
     const mapMemory = useRef<MapMemory>({});
     const [kab, setKab] = useState(query.get('kab') || ''),
@@ -97,6 +130,16 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
     const report = useReport(data, kab, kec, section === 'anggaran', query.get('tab') === 'logistik');
     const [directoryQuery, setDirectoryQuery] = useState('');
     const [unitView, setUnitView] = useState('');
+    const [schoolScope, setSchoolScope] = useState('');
+    const checkSchools = schoolScope === 'check';
+    const [highlight, highlightLocation] = useState<Point | null>(null);
+    const [mapHover, highlightRow] = useState<Point | null>(null);
+    const [exported, markExport] = useState(false);
+    useEffect(() => {
+        if (!exported) return;
+        const timeout = window.setTimeout(() => markExport(false), 2200);
+        return () => clearTimeout(timeout);
+    }, [exported]);
     const [directoryTab, chooseDirectoryTab] = useState(query.get('tab') === 'sppg' ? 2 : 0);
     const tab = planning ? 0 : directoryTab;
     const q = tab ? directoryQuery : report.state.query;
@@ -128,7 +171,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
     const [panel, setPanel] = useState<'settings' | null>(null);
     const withDir = dir && !(detail && viewport.w < 1190 && !desk.mobile);
     const width = Math.min(desk.width, detail ? viewport.w - 800 : viewport.w - 380);
-    const filterKey = tab ? JSON.stringify([id, kab, kec, tab, q, unitView]) : report.filterKey;
+    const filterKey = tab ? JSON.stringify([id, kab, kec, tab, q, unitView, schoolScope]) : report.filterKey;
     const params = new URLSearchParams({ plan: String(id) });
     if (kab) params.set('kab', kab);
     if (kec) params.set('kec', kec);
@@ -163,11 +206,13 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                 .toLowerCase()
                 .includes(needle);
         const exact = /^[bks]\d+$/i.test(needle);
-        const schools = data.schools.filter((x) => here(x) && matches(x));
+        const schools = data.schools.filter((x) =>
+            here(x) && matches(x) && (!schoolScope || (checkSchools ? x.status === 'check' : x.estimatedAccess)));
         const rows = report.rows;
         const suppliers = new Set(rows.map((r) => r.source));
 
         const direct = data.schools.filter((s) => s.status === 'direct' && here(s));
+        const pending = schools.filter((s) => s.status === 'check');
         for (const s of direct) if (s.service) suppliers.add(s.service);
         const areaUnits = data.units.filter((u) => here(u) || (!u.proposed && suppliers.has(u.code)));
         const existing = areaUnits.filter((u) => !u.proposed);
@@ -186,13 +231,17 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
             areaUnits,
             existing,
             direct,
+            pending,
             rows,
             schools,
             units,
             items: ([rows, schools, units] as Point[][])[tab],
         };
-    }, [data, kab, kec, q, tab, report.rows, unitView]);
+    }, [data, kab, kec, q, tab, report.rows, unitView, checkSchools, schoolScope]);
     const { schools, units, items } = chosen;
+    // Show coverage gaps in Distribution without counting them as funded sites.
+    const pending = !planning && tab === 0 && !priority && !type && !phase && (!q.trim() || !items.length)
+        ? chosen.pending : noDirect;
     // Inactive NPSNs are searchable evidence, never locations or beneficiaries.
     const excluded =
         !planning && tab === 1 && !items.length && q.trim().length >= 4
@@ -226,6 +275,8 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
         : data.list.filter((r) => (!kab || kab === r.kab) && (!kec || kec === r.kec));
     function reset() {
         report.clear();
+        setSchoolScope('');
+        setUnitView('');
         setDirectoryQuery('');
         setFocus(null);
     }
@@ -235,6 +286,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
         reset();
     }
     function chooseTab(i: number) {
+        setSchoolScope('');
         setDirectoryQuery('');
         setFocus(null);
         setUnitView('');
@@ -251,6 +303,8 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
         }
         setLimit(60);
         recordScroll.current = 0;
+        highlightLocation(null);
+        highlightRow(null);
         recordList.current?.scrollTo(0, 0);
     }, [section, filterKey]);
     useEffect(() => {
@@ -259,6 +313,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
         setTableOpen(false);
         setPanel(null);
         if (!inStudio) {
+            measure.close();
             dismiss();
             setFocus(null);
         }
@@ -276,6 +331,11 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
         setDetail(null);
     }
     function inspect(p: Point) {
+        if (measure.active) {
+            if (desk.mobile) setDir(false);
+            measure.pick([p.lon, p.lat], p, true);
+            return;
+        }
         if (focus && p !== focus) setFocus(null);
         if (desk.mobile) setDir(false);
         remember([]);
@@ -301,7 +361,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
     useEffect(() => {
         if (!inStudio) return;
         const key = (e: KeyboardEvent) => {
-            if (tool || panel || tableOpen || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey)
+            if (tool || panel || tableOpen || document.querySelector('.serviceMenu[open]') || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey)
                 return;
             if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
                 if (e.key.toLowerCase() === 't') {
@@ -316,6 +376,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
             }
             if (e.key !== 'Escape' || document.querySelector('.layerList')) return;
             if (menu) setMenu(false);
+            else if (measure.active) measure.close();
             else if (desk.mobile && dir) setDir(false);
             else if (desk.wide) desk.expand(false);
             else if (detail) dismiss();
@@ -353,7 +414,13 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
         }
     }, [showSummary, withDir, selected, items, planning]);
 
+    useEffect(() => {
+        highlightLocation(null);
+        highlightRow(null);
+    }, [withDir, showSummary, detail, focus, tableOpen, panel]);
+
     function csv() {
+        if (!tableOpen) markExport(true);
         if (section === 'peta' && tab === 1)
             return download(
                 'sekolah',
@@ -368,6 +435,11 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                     'Status ODS',
                     'Diperiksa',
                     'Catatan',
+                    'Jalur termasuk akses (m)',
+                    'Jalan kaki (m)',
+                    'Estimasi (menit)',
+                    'Status alokasi',
+                    'Jarak lurus (km)',
                 ],
                 schools.map((s) => [
                     s.id,
@@ -376,10 +448,15 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                     s.kec,
                     s.students,
                     s.estimated ? 'Ya' : 'Tidak',
-                    s.service,
+                    s.status === 'check' ? '' : s.service,
                     data.verification ? 'Aktif' : '',
                     data.verification?.date,
-                    s.confirmSite ? 'Cek lokasi' : '',
+                    s.reason ?? (s.status === 'check' && s.service ? 'Klaster sementara ' + s.service : s.estimatedAccess ? 'Proyeksi garis lurus · cek jalur' : s.confirmSite ? 'Cek lokasi' : ''),
+                    s.roadMeters,
+                    s.walkMeters,
+                    s.travelMinutes,
+                    schoolStatus(s),
+                    s.distance,
                 ]),
             );
         if (section === 'peta' && tab === 2)
@@ -445,11 +522,53 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                 r.access,
                 r.shared?.codes.join(' + '),
                 r.shared ? r.shared.saving * 1e6 : null,
-                r.shared ? Math.max(...Object.values(r.shared.trips).map((t) => t.minutes)) : null,
+                r.shared ? Math.max(...Object.values(r.shared.trips).map((t) => t.minutes)) : r.maxMinutes,
                 r.shared ? 'Titik survei bersama' : null,
             ]),
         );
     }
+    const archived = primaryId !== id;
+    const conditional = data.audit.filter((item) => item.active && !item.strict);
+    const late = sum(conditional, (a) => a.overTime || 0);
+    const primary = new URLSearchParams(params);
+    primary.delete('plan');
+    const currentHref = '/' + section + (primary.size ? '?' + primary : '');
+    const filterNames = [
+        kec || kab,
+        q.trim() && '“' + q.trim() + '”',
+        tab === 0 && !report.logistics && type && filterTitle(type),
+        tab === 0 && !!phase && (through ? 'Hingga fase ' : 'Fase ') + phase,
+        tab === 1 && checkSchools && 'Belum dialokasikan',
+        tab === 1 && schoolScope === 'estimated' && 'Proyeksi garis lurus',
+        tab === 2 && ({ existing: 'SPPG eksisting', new: 'SPPG baru', supply: 'Pemasok satelit' } as Record<string, string>)[unitView],
+        report.logistics && report.access !== 'all' && (report.access === 'pending' ? 'Tarif belum tersedia' : 'Tarif tersedia'),
+    ].filter(Boolean).join(' · ');
+    const overview = !detail && !focus && !desk.wide && (
+        section === 'anggaran' && !report.logistics && !type && !q.trim() && report.groups[0].count && phases.length > 1 ? (
+            <PhaseTimeline report={report} region={kec || kab} clearRegion={()=>chooseKab('')}/>
+        ) :
+        filterNames ? (
+            <ResultBar heading={filterNames}
+                summary={!items.length && pending.length
+                    ? '0 usulan · ' + fmt(pending.length) + ' SD perlu verifikasi'
+                    : fmt(items.length) + [' lokasi', ' SD', ' SPPG'][tab] +
+                    (tab === 2 ? ' · ' + fmt(sum(units, u => u.remaining)) + ' porsi tersisa'
+                        : ' · ' + fmt(tab === 1 ? sum(schools, s => s.students) : report.result.people) + ' murid')}
+                clear={() => chooseKab('')} />
+        ) : section === 'peta' && !tab && !showSummary ? (
+            <MapSummary data={data} select={(target) => {
+                if (target === 'schools' || target === 'check') {
+                    chooseTab(1);
+                    setSchoolScope(target === 'check' ? 'check' : '');
+                    viewDirectory(target === 'schools');
+                } else {
+                    report.filter({type:target});
+                    viewDirectory(false);
+                }
+                setDir(true);
+            }}/>
+        ) : null
+    );
     const regionFields = (
         <div className="pair">
             <select
@@ -483,11 +602,12 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
             key={k}
             href={url(k)}
             preserveState
+            title={t}
             onClick={() => setMenu(false)}
             aria-current={section === k ? 'page' : undefined}
         >
-            <Icon size={17} />
-            <span>{k === 'peta' ? 'Peta' : k === 'analisis' ? 'Analisis' : t}</span>
+            <Icon size={20} />
+            <span>{k === 'peta' ? 'Peta' : k === 'analisis' ? 'Analisis' : k==='wilayah' && viewport.w>=1024 ? 'Ikhtisar' : k==='data' && viewport.w>=1024 ? 'Sumber' : t}</span>
         </Link>
     ));
     const inspector = detail && (
@@ -507,19 +627,20 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
     );
 
     return (
-        <main>
+        <main className={dark ? 'atlas theme-dark' : 'atlas'}>
             <Head title={page[1] + ' · Atlas Gizi'} />
             <header className="top">
                 <button className="hamburger" aria-label="Navigasi" onClick={() => setMenu(!menu)}>
                     <Menu size={20} />
                 </button>
                 <Link className="brand" href={url('peta')} preserveState>
-                    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-                        <path fill="#4453ce" d="M1 7 10 3v23l-9 4z" />
-                        <path fill="#909fff" d="m10 3 12 4v23l-12-4z" />
-                        <path fill="#5369ee" d="m22 7 9-4v23l-9 4z" />
-                        <path fill="#fff" d="M16 24c-3-4-8-9-8-14a8 8 0 1 1 16 0c0 5-5 10-8 14z" />
-                        <circle cx="16" cy="10" r="4" fill="#3549cb" />
+                    <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+                        <rect width="36" height="36" rx="10" fill="#2059ef"/>
+                        <path d="M6 12 14 8v16l-8 4z" fill="#fff"/>
+                        <path d="m14 8 8 4v16l-8-4z" fill="#8bbcff"/>
+                        <path d="m22 12 8-4v16l-8 4z" fill="#fff"/>
+                        <path d="M18 22c-2-3-6-6-6-10a6 6 0 1 1 12 0c0 4-4 7-6 10Z" fill="#2059ef" stroke="#2059ef" strokeWidth="2"/>
+                        <circle cx="18" cy="12" r="3" fill="#fff"/>
                     </svg>
                     <span>
                         Atlas <b>Gizi</b>
@@ -536,7 +657,18 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                     </small>
                 </Link>
                 <nav>{navLinks}</nav>
+                {viewport.w >= 1024 && (
+                    <div className="areaPath">
+                        <Location size={18}/>
+                        <strong>Nusa Tenggara Timur</strong>
+                        {inStudio && regionFields}
+                    </div>
+                )}
                 <div className="actions">
+                    <button className="themeSwitch" aria-label={dark ? 'Gunakan tema terang' : 'Gunakan tema gelap'}
+                        title={dark ? 'Tema terang' : 'Tema gelap'} onClick={()=>changeTheme(!dark)}>
+                        {dark ? <Light size={19}/> : <Moon size={18}/>}
+                    </button>
                     <button
                         className="configure"
                         title="Pengaturan"
@@ -548,15 +680,24 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                     </button>
                     <Button
                         className="export"
-                        aria-label="Ekspor"
+                        aria-label={exported ? 'CSV siap' : 'Ekspor'}
                         title="Ekspor CSV"
-                        renderIcon={Download}
+                        renderIcon={exported ? Checkmark : Download}
                         onClick={csv}
                     >
-                        Ekspor
+                        <span aria-live="polite">{exported ? 'CSV siap' : 'Ekspor'}</span>
                     </Button>
                 </div>
             </header>
+            {saved && <div className="savedFeedback" role="status"><Checkmark /> Perhitungan selesai · {fmt(data.list.length)} lokasi</div>}
+            {(archived || !!conditional.length) && (
+                <div className="archiveNotice" role="status">
+                    <WarningAlt size={16} />
+                    <span>{conditional.length ? 'Simulasi bersyarat' : 'Versi terdahulu'}
+                        {late > 0 ? ' · ' + late + ' SD melebihi 20 menit' : ''}</span>
+                    {archived && <Link href={currentHref}>Buka hasil utama →</Link>}
+                </div>
+            )}
             {menu && (
                 <>
                     <div className="shade" onClick={() => setMenu(false)} />
@@ -586,12 +727,8 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                             <div className="region">
                                 <div className="heading">
                                     <h2>
-                                        <Location size={19} />
-                                        {planning
-                                            ? section === 'anggaran'
-                                                ? 'Anggaran'
-                                                : 'Analisis lokasi'
-                                            : 'Nusa Tenggara Timur'}
+                                        {viewport.w<1024 && <Location size={19} />}
+                                        {viewport.w>=1024 || planning ? page[1] : 'Nusa Tenggara Timur'}
                                     </h2>
                                     <button
                                         title="Tutup direktori"
@@ -601,7 +738,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                         {desk.mobile ? <Close /> : <ChevronLeft />}
                                     </button>
                                 </div>
-                                {regionFields}
+                                {viewport.w < 1024 && regionFields}
                             </div>
                             {planning ? (
                                 <PlanningFilters
@@ -619,6 +756,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                                 aria-pressed={tab === i}
                                                 onClick={() => chooseTab(i)}
                                             >
+                                                {i === 0 ? <Network_3 size={15} /> : i === 1 ? <Education size={15} /> : <Restaurant size={15} />}
                                                 {name}
                                                 {i === 2 && (
                                                     <em title="Termasuk usulan baru dan SPPG yang memasok wilayah ini">
@@ -674,46 +812,38 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                                         aria-label="Prioritas"
                                                         value={
                                                             phase && !through
-                                                                ? Object.keys(levels)[phase - 1]
+                                                                ? report.groups.find(g => g.i === phase)?.level ?? ''
                                                                 : ''
                                                         }
                                                         onChange={(e) =>
                                                             report.filter({
                                                                 phase:
-                                                                    Object.keys(levels).indexOf(
-                                                                        e.target.value,
-                                                                    ) + 1,
+                                                                    report.groups.find(g => g.level === e.target.value)?.i ?? 0,
                                                                 through: false,
                                                             })
                                                         }
                                                     >
                                                         <option value="">Semua tingkat</option>
-                                                        {Object.entries(levels).map(([k, v]) => (
+                                                        {Object.entries(levels).filter(([k]) => report.groups.some(g => g.level === k)).map(([k, v]) => (
                                                             <option key={k} value={k}>
                                                                 {v}
                                                             </option>
                                                         ))}
                                                     </select>
                                                 ) : (
-                                                    <select
-                                                        aria-label="Jenis dapur"
-                                                        value={type}
-                                                        onChange={(e) =>
-                                                            report.filter({ type: e.target.value })
-                                                        }
-                                                    >
-                                                        <option value="">Semua dapur</option>
-                                                        <option value="sat">Satelit</option>
-                                                        <option value="shared">Satelit bersama</option>
-                                                        <option value="sppg">SPPG baru</option>
-                                                        {data.audit.some((a) => a.active) && (
-                                                            <option value="alih">Alih layanan</option>
-                                                        )}
-                                                    </select>
+                                                    <ServiceFilter report={report} data={data} />
                                                 )}
                                             </div>
                                         )}
                                     </div>
+                                    {tab === 1 && (
+                                        <select aria-label="Status layanan" value={schoolScope}
+                                            onChange={(e) => setSchoolScope(e.target.value)}>
+                                            <option value="">Semua sekolah</option>
+                                            {data.analysis?.projection && <option value="estimated">Proyeksi garis lurus</option>}
+                                            <option value="check">Belum dialokasikan</option>
+                                        </select>
+                                    )}
                                     {tab === 2 && (
                                         <select
                                             aria-label="Jenis SPPG"
@@ -779,6 +909,8 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                 {showSummary ? (
                                     planning ? (
                                         <Planning
+                                            kab={kab}
+                                            kec={kec}
                                             budget={section === 'anggaran'}
                                             report={report}
                                             data={data}
@@ -810,30 +942,35 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                         {items.slice(0, visibleLimit).map((x, i) => (
                                             <article
                                                 key={code(x)}
-                                                className={selected === x ? 'selected' : ''}
+                                                className={selected === x ? 'selected' : mapHover === x ? 'fromMap' : ''}
+                                                onPointerEnter={(e) => { if (e.pointerType === 'mouse') highlightLocation(x); }}
+                                                onPointerLeave={() => highlightLocation(null)}
+                                                onFocus={(e) => { if (e.target.matches(':focus-visible')) highlightLocation(x); }}
+                                                onBlur={() => highlightLocation(null)}
                                             >
-                                                <button className="record" onClick={() => inspect(x)}>
+                                                <button className="record" onClick={() => inspect(x)}
+                                                    title={measure.active ? 'Pilih sebagai titik ' + (measure.points?.length ? 'B' : 'A') : undefined}>
                                                     <div className="line">
                                                         <strong>
-                                                            {code(x)}
+                                                            <span className="codeLabel">{code(x)}</span>
                                                             {'type' in x
                                                                 ? ' · Fase ' +
                                                                   x.phase +
                                                                   ' · ' +
                                                                   (x.shared
-                                                                      ? 'Satelit bersama'
+                                                                      ? 'Satelit gabungan'
                                                                       : kinds[x.type])
                                                                 : ''}
                                                         </strong>
                                                         {'type' in x ? (
-                                                            <span className="priority">
+                                                            <span className={'priority ' + x.level}>
                                                                 <i
                                                                     style={{
                                                                         background: colors[x.level],
                                                                     }}
                                                                 />
                                                                 {levels[x.level]}
-                                                                {section === 'analisis' &&
+                                                                {section === 'analisis' && x.score != null &&
                                                                     ' · ' + fmt(x.score)}
                                                             </span>
                                                         ) : (
@@ -853,13 +990,15 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                                                 {fmt(x.pupils)} murid
                                                                 <i />
                                                                 <Delivery />
-                                                                {x.type === 'sat' ? x.source : 'Langsung'}
+                                                                {supplyLabel(x)}
                                                             </>
                                                         ) : 'id' in x ? (
                                                             fmt(x.students) +
                                                             (x.estimated ? '*' : '') +
                                                             ' murid · ' +
-                                                            (x.service || 'Belum teralokasi')
+                                                            serviceLabel(x) +
+                                                            (x.estimatedAccess ? ' · proyeksi' : '') +
+                                                            (x.travelMinutes == null ? '' : ' · ' + x.travelMinutes + ' mnt')
                                                         ) : (
                                                             fmt(x.used) +
                                                             ' / ' +
@@ -909,7 +1048,18 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                         ))}
                                         {!items.length && (
                                             <div className="empty">
-                                                {reason || 'Tidak ada hasil.'}
+                                                {pending.length ? (
+                                                    <>
+                                                        Belum ada usulan dalam rencana.
+                                                        <button className="link" onClick={() => {
+                                                            chooseTab(1);
+                                                            setDirectoryQuery(q);
+                                                            setSchoolScope('check');
+                                                        }}>
+                                                            Lihat {fmt(pending.length)} SD yang perlu verifikasi
+                                                        </button>
+                                                    </>
+                                                ) : reason || 'Tidak ada hasil.'}
                                                 {!planning &&
                                                     tab === 0 &&
                                                     q.trim() &&
@@ -943,9 +1093,17 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                             }
                         >
                             <Distribution
+                                dark={dark}
+                                setDark={changeTheme}
+                                measure={measure}
                                 data={data}
+                                overview={overview}
+                                highlight={measure.points?.some(({pos}) =>
+                                    pos[0] === highlight?.lon && pos[1] === highlight.lat
+                                ) ? null : highlight}
+                                onHighlight={highlightRow}
                                 selected={detail}
-                                preview={network && detail ? detail : null}
+                                preview={detail && (network || ('id' in detail && (detail.estimatedAccess || detail.footJunction))) ? detail : null}
                                 wide={desk.wide}
                                 toggleWide={() => desk.expand(!desk.wide)}
                                 directoryVisible={withDir}
@@ -958,8 +1116,10 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                                 items={items}
                                 tab={tab}
                                 context={!planning && !!(kab || kec) && !q.trim() && !type && !phase}
-                                existing={planning ? report.existing : chosen.existing}
-                                direct={planning ? noDirect : chosen.direct}
+                                existing={tab === 1 && schoolScope ? [] :
+                                    planning || (tab === 0 && type) ? report.existing : chosen.existing}
+                                direct={planning || (tab === 0 && type) ? noDirect : chosen.direct}
+                                pending={pending}
                                 focus={focus}
                                 reset={() => {
                                     dismiss();
@@ -1020,9 +1180,9 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
             {panel && (
                 <Controls
                     study={study}
-                    mode={panel}
-                    plans={plans}
-                    id={id}
+                    archived={archived}
+                    onSaved={onSaved}
+                    currentHref={currentHref}
                     data={data}
                     close={() => setPanel(null)}
                 />
@@ -1039,7 +1199,7 @@ function Dashboard({ data, id, plans, section }: Props & { data: Data }) {
                         setTool(null);
                         setPanel(null);
                         params.set('plan', String(next));
-                        router.visit(url(section));
+                        router.visit(url(section), { preserveState: true, onSuccess: () => onSaved(next) });
                     }}
                 />
             )}

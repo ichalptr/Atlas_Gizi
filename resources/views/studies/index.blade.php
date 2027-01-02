@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ $assets['atlas.css'] }}">
     <link rel="license" href="{{ $assets['licenses.txt'] }}">
     <script>const workspace = {{ Illuminate\Support\Js::from($state) }};</script>
-    @foreach (['leaflet.js','network.js','atlas.js'] as $file)
+    @foreach (($state['editor'] ? ['atlas.js'] : ['leaflet.js','network.js','atlas.js']) as $file)
         <script defer src="{{ $assets[$file] }}"></script>
     @endforeach
 </head>

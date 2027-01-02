@@ -24,7 +24,8 @@ const totals = (rows, key) => rows.reduce((sum, r) => sum + r[key], 0);
         await list.click();
         await p.locator('.record').filter({ hasText: 'K152 ·' }).first().click();
         await p.waitForTimeout(650); // Locate actual satellite markers in the map overlay.
-        // Include the Nunkurus marker beyond the first page, clear of both side panels.
+        // Nunkurus now shares K389. Besleu is still beyond the first page and visible on the map.
+        assert.ok(planned.filter(r => r.kab === 'Kab. Kupang').findIndex(r => r.code === 'K597') >= 60);
         await p.mouse.move(715,440);
         await p.mouse.wheel(0,160);
         await p.waitForTimeout(950);
@@ -60,7 +61,7 @@ const totals = (rows, key) => rows.reduce((sum, r) => sum + r[key], 0);
             await p.waitForTimeout(80);
             if (
                 (await p.locator('.mapTip').count()) &&
-                (await p.locator('.mapTip').innerText()).includes('K1269')
+                (await p.locator('.mapTip').innerText()).includes('K597')
             ) {
                 await p.mouse.click(x, y);
                 break;
@@ -76,23 +77,23 @@ const totals = (rows, key) => rows.reduce((sum, r) => sum + r[key], 0);
                 true,
             );
         };
-        assert.match(await selected.innerText(), /K1269/);
-        assert.match(await p.locator('.records article.selected').innerText(), /K1269/);
+        assert.match(await selected.innerText(), /K597/);
+        assert.match(await p.locator('.records article.selected').innerText(), /K597/);
         assert.equal(await p.locator('.tray').count(), 0);
         await p.locator('.top nav a').nth(2).click();
         await p.waitForSelector('.groups.phases');
         await checkMap();
-        assert.match(await selected.innerText(), /K1269/);
+        assert.match(await selected.innerText(), /K597/);
         await p.locator('.top nav a').first().click();
         await p.waitForSelector('#query');
         await checkMap();
-        assert.match(await selected.innerText(), /K1269/);
+        assert.match(await selected.innerText(), /K597/);
         assert.equal(await p.locator('.maplibregl-ctrl-scale').innerText(), scale);
         await p.locator('.top nav a').nth(2).click();
         await p.waitForSelector('.groups.phases');
         await checkMap();
         await list.click();
-        assert.match(await p.locator('.records article.selected').innerText(), /K1269/);
+        assert.match(await p.locator('.records article.selected').innerText(), /K597/);
         await summary.click();
         await p.keyboard.press('Escape');
         await p.selectOption('[aria-label="Kabupaten atau kota"]', '');
@@ -130,7 +131,8 @@ const totals = (rows, key) => rows.reduce((sum, r) => sum + r[key], 0);
         const east = planned.filter((r) => r.kab === 'Kab. Kupang' && r.kec === 'Kupang Timur');
         const phaseTwo = east.filter((r) => r.phase === 2);
         await checkExport(phaseTwo.length, totals(phaseTwo, 'price') * 1e6, 2);
-        await p.selectOption('[aria-label="Jenis layanan"]', 'sat');
+        await p.locator('.serviceTrigger').click();
+        await p.locator('[data-service="sat"]').click();
         const sats = phaseTwo.filter((r) => r.type === 'sat');
         await checkExport(sats.length, totals(sats, 'price') * 1e6, 2);
         await p.fill('#lookup', 'K152');

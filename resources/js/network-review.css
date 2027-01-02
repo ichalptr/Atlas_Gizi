@@ -1,0 +1,116 @@
+.networkReview {
+    margin: 8px 0 16px;
+    border: 1px solid #d6e5eb;
+    border-radius: 12px;
+    padding: 14px;
+    color: #17374b;
+    background: linear-gradient(140deg, #f0faf9, #fff 56%);
+    font-size: 13px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    container-type: inline-size;
+}
+.networkTitle,
+.costLine > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+}
+.networkTitle b {
+    font-size: 15px;
+}
+.networkTitle span,
+.costLine b:last-child {
+    color: #006c65;
+}
+.networkReview .coverageBar {
+    display: flex;
+    gap: 2px;
+    margin: 10px 0;
+    height: 6px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+.coverageItem {
+    display: grid;
+    grid-template-columns: 1fr auto minmax(93px, auto);
+    gap: 8px;
+    align-items: center;
+    padding: 3px 0;
+}
+.coverageItem i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+.coverageItem span:last-child {
+    text-align: right;
+    color: #496477;
+}
+.coverageItem:nth-of-type(3) i,
+.coverageBar i:nth-child(1) {
+    background: #805418;
+}
+.coverageItem:nth-of-type(4) i,
+.coverageBar i:nth-child(2) {
+    background: #6929c4;
+}
+.coverageItem:nth-of-type(5) i,
+.coverageBar i:nth-child(3) {
+    background: #007d79;
+}
+.coverageItem:nth-of-type(6) i,
+.coverageBar i:nth-child(4) {
+    background: #ad6813;
+}
+.networkReview details {
+    border-top: 1px solid #dde8ed;
+    margin-top: 9px;
+    padding-top: 9px;
+}
+.networkReview summary,
+.networkReview a {
+    color: #006f69;
+    font-weight: 600;
+    cursor: pointer;
+}
+.networkReview summary:hover,
+.networkReview a:hover {
+    text-decoration: underline;
+}
+.networkReview p,
+.networkReview small {
+    display: block;
+    color: #415d70;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 7px 0;
+}
+.networkReview .costLine {
+    background: #eef5f8;
+    padding: 9px;
+    border-radius: 8px;
+    margin-bottom: 7px;
+}
+.networkReview .costLine small {
+    margin: 2px 0;
+}
+.networkReview .islandReview details {
+    padding-bottom: 8px;
+}
+.networkReview .costLine {
+    margin-top: 7px;
+}
+@container (max-width:300px) {
+    .coverageItem {
+        grid-template-columns: 1fr auto;
+        gap: 1px;
+    }
+    .coverageItem span:last-child {
+        grid-column: 1 / -1;
+        font-size: 12px;
+    }
+}

@@ -1,0 +1,1541 @@
+/* The map and reports share the same navigation and color scheme. */
+.atlas {
+    --rail: 0px;
+    --head: 62px;
+    --ink: #172234;
+    --muted: #59687e;
+    --line: #e3e8f0;
+    --edge: #d9e0eb;
+    --paper: white;
+    --wash: #f4f6fa;
+    --active: #edf3ff;
+    --track: #e4ebfa;
+    --blue: #1e55da;
+    --accent: var(--blue);
+    --action: #2059ec;
+    --float: 0 4px 15px #2036570c, 0 1px 3px #192f4f14, 0 0 0 1px #283f5b12;
+    color: var(--ink);
+    background: var(--wash);
+    letter-spacing: -0.08px;
+}
+.atlas.theme-dark {
+    color-scheme: dark;
+    --ink: #eff3fb;
+    --muted: #a9b7cb;
+    --line: #303c4e;
+    --edge: #39475c;
+    --paper: #17202e;
+    --wash: #101825;
+    --active: #21385d;
+    --track: #344158;
+    --blue: #8bb3ff;
+    --action: #255be6;
+    --float: 0 2px 14px #02091640, 0 0 0 1px #ffffff17;
+}
+.atlas .top {
+    height: var(--head);
+    position: relative;
+    background: var(--paper);
+    border-color: var(--line);
+    padding-inline: 19px;
+    box-shadow: none;
+    gap: 12px;
+    color: var(--ink);
+}
+.atlas .top .brand {
+    gap: 10px;
+    color: var(--ink);
+    padding: 0;
+    letter-spacing: -0.85px;
+    font-weight: 650;
+    font-size: 21px;
+    white-space: nowrap;
+}
+.atlas .brand b {
+    color: var(--blue);
+    font-weight: inherit;
+}
+.atlas .top .brand i {
+    display: none;
+}
+.atlas .actions {
+    gap: 8px;
+    margin-left: auto;
+}
+.atlas .top .actions button:not(.export),
+.atlas .top .hamburger {
+    display: inline-flex;
+    color: var(--muted);
+    border-radius: 9px;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: transparent;
+}
+.atlas .actions .configure span {
+    display: none;
+}
+.atlas .top .actions button:not(.export):hover,
+.atlas .top .hamburger:hover {
+    color: var(--blue);
+    background: var(--active);
+}
+.atlas .top .actions .export {
+    min-height: 36px;
+    background: var(--action);
+    color: white;
+    border-radius: 9px;
+    box-shadow: 0 2px 4px #234d9f1a;
+    font-weight: 550;
+}
+.atlas .top .actions .export:hover {
+    background: #1545cc;
+}
+.atlas .top .actions .export svg {
+    fill: white;
+}
+.areaPath {
+    display: flex;
+    align-items: center;
+    border-left: 1px solid var(--line);
+    padding-left: 22px;
+    margin-left: 12px;
+    gap: 9px;
+    color: var(--muted);
+}
+.areaPath strong {
+    font-weight: 550;
+    font-size: 14px;
+    margin-right: 12px;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.areaPath .pair {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    width: auto;
+}
+.atlas .areaPath select {
+    height: 34px;
+    width: clamp(134px, 12vw, 190px);
+    color: var(--muted);
+    background-color: var(--wash);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-weight: 500;
+}
+.atlas .areaPath select:has(option:checked:not([value=''])) {
+    color: var(--blue);
+    background-color: var(--active);
+}
+.atlas .areaPath select:hover {
+    border-color: var(--edge);
+}
+.atlas .mobileNav {
+    background: var(--paper);
+    border: 1px solid var(--line);
+}
+.atlas .mobileNav a {
+    color: var(--muted);
+}
+.atlas .mobileNav a[aria-current] {
+    background: var(--active);
+    color: var(--blue);
+}
+.atlas .currentMode {
+    color: var(--muted);
+}
+@media (min-width: 1024px) {
+    .atlas {
+        --rail: 78px;
+    }
+    .atlas .top .hamburger {
+        display: none;
+    }
+    .atlas .top nav {
+        position: absolute;
+        left: 0;
+        top: var(--head);
+        width: var(--rail);
+        height: calc(100dvh - var(--head));
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 14px 8px;
+        align-items: stretch;
+        border-right: 1px solid var(--line);
+        background: var(--paper);
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+    .atlas .top nav:before {
+        display: none;
+    }
+    .atlas .top nav a {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 62px;
+        min-height: 54px;
+        gap: 6px;
+        font-size: 11px;
+        letter-spacing: 0;
+        line-height: 1.12;
+        padding: 0;
+        font-weight: 500;
+        color: var(--muted);
+        border-radius: 11px;
+        transition:
+            background 0.15s,
+            color 0.15s;
+    }
+    .atlas .top nav a:nth-child(n + 4) svg {
+        display: block;
+    }
+    .atlas .top nav a:hover {
+        color: var(--ink);
+        background: var(--wash);
+        text-decoration: none;
+    }
+    .atlas .top nav a[aria-current] {
+        background: var(--active);
+        color: var(--blue);
+        font-weight: 650;
+        box-shadow: none;
+    }
+    .atlas .top nav a[aria-current]:before {
+        content: '';
+        position: absolute;
+        left: -8px;
+        height: 30px;
+        width: 3px;
+        border-radius: 0 4px 4px 0;
+        background: var(--blue);
+    }
+    .atlas > :is(.workspace, .report, .archiveNotice) {
+        margin-left: var(--rail);
+        width: calc(100% - var(--rail));
+    }
+    .atlas .studio.hasDir {
+        --left: var(--directory);
+    }
+    .atlas .studio .directory {
+        inset: 0 auto 0 0;
+        border-radius: 0;
+        border-right: 1px solid var(--line);
+        box-shadow: 2px 0 10px #0a2a4b08;
+    }
+    .atlas .studio .directory .region {
+        border-bottom: 0;
+        padding: 20px 18px 5px;
+    }
+    .atlas .studio .heading h2 {
+        font-size: 21px;
+        letter-spacing: -0.75px;
+        font-weight: 620;
+    }
+    .atlas .studio .heading {
+        margin-bottom: 0;
+    }
+}
+@media (max-width: 1023px) {
+    .atlas .top nav {
+        display: none;
+    }
+    .atlas .top {
+        padding-inline: 10px;
+        gap: 6px;
+    }
+    .atlas .top .brand {
+        font-size: 19px;
+        gap: 7px;
+    }
+    .atlas .top .brand svg {
+        width: 30px;
+        height: 30px;
+    }
+    .atlas .actions {
+        gap: 3px;
+    }
+}
+@media (max-width: 620px) {
+    .atlas {
+        --head: 54px;
+    }
+    .atlas .top .currentMode,
+    .atlas .top .actions .export span {
+        display: none;
+    }
+    .atlas .top .actions .export {
+        min-width: 34px;
+        width: 34px;
+        padding: 0;
+    }
+    .atlas .top .actions .export svg {
+        right: 9px;
+    }
+    .atlas .top {
+        gap: 3px;
+        padding-inline: 7px;
+    }
+    .atlas .top .brand {
+        font-size: 18px;
+    }
+    .atlas .top .brand svg {
+        width: 27px;
+        height: 27px;
+    }
+    .atlas .actions {
+        gap: 0;
+    }
+    .atlas .top .actions button:not(.export) {
+        width: 32px;
+    }
+}
+
+/* Location directory and the inspector */
+.atlas
+    .studio
+    :is(
+        .directory,
+        .mapInspector,
+        .drawer,
+        .region,
+        .records,
+        .directoryViews,
+        .planFilter,
+        .record,
+        .directoryhead
+    ) {
+    background: var(--paper);
+    color: var(--ink);
+}
+.atlas .studio .directory .heading button:not(.link) {
+    border: 0;
+    background: var(--wash);
+    color: var(--muted);
+    border-radius: 8px;
+}
+.atlas .studio .directory .heading button:hover {
+    background: var(--active);
+    color: var(--blue);
+}
+.atlas .studio :is(.tabs, .budgetViews, .baseSwitch) {
+    background: var(--wash);
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    padding: 3px;
+    gap: 1px;
+}
+.atlas .studio :is(.tabs, .budgetViews, .baseSwitch) button {
+    border-radius: 7px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+}
+.atlas .studio :is(.tabs, .budgetViews, .baseSwitch) button[aria-pressed='true'] {
+    color: var(--blue);
+    font-weight: 600;
+    background: var(--paper);
+    box-shadow:
+        0 1px 4px #1c3b7017,
+        0 0 0 1px #1c3b7009;
+}
+.atlas .studio :is(.tabs, .budgetViews, .baseSwitch) button:hover {
+    color: var(--blue);
+}
+.atlas .studio :is(select, .cds--search-input, .serviceMenu summary) {
+    color: var(--ink);
+    background-color: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: 9px;
+    font-weight: 450;
+    font-size: 13px;
+    transition:
+        background-color 0.15s,
+        border-color 0.15s;
+}
+.atlas .studio .cds--search-input {
+    background: var(--wash);
+    border-color: transparent;
+}
+.atlas .studio .cds--search-input::placeholder {
+    color: var(--muted);
+}
+.atlas .studio :is(select, .cds--search-input, .serviceMenu summary):hover {
+    border-color: #93acf2;
+}
+.atlas .studio .directoryViews em {
+    background: var(--active);
+    color: var(--blue);
+    font-weight: 600;
+}
+.atlas .studio .directoryViews [aria-selected='false'] {
+    color: var(--muted);
+}
+.atlas .studio .records {
+    padding: 0 13px 14px;
+    scrollbar-color: var(--edge) transparent;
+}
+.atlas .studio .records article {
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+}
+.atlas .studio .record {
+    padding: 14px 7px;
+    gap: 3px;
+    box-shadow: none;
+    border-radius: 9px;
+    transition: background 0.14s;
+}
+.atlas .studio .record b {
+    color: var(--ink);
+    font-size: 15px;
+    letter-spacing: -0.28px;
+}
+.atlas .studio .record .line strong,
+.atlas .studio .record small,
+.atlas .studio .minis,
+.atlas .studio .minis svg {
+    color: var(--muted);
+}
+.atlas .studio .record .codeLabel {
+    color: var(--blue);
+    font-weight: 650;
+    letter-spacing: 0.1px;
+}
+.atlas .studio .record .priority {
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-weight: 550;
+}
+.atlas .studio .record:hover,
+.atlas .studio article.fromMap .record {
+    background: var(--wash);
+}
+.atlas .studio article.selected .record {
+    background: var(--active);
+    box-shadow: inset 3px 0 var(--blue);
+}
+.atlas .studio .focusAction {
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    border-radius: 8px;
+    transition:
+        color 0.14s,
+        background 0.14s;
+}
+.atlas .studio .cross {
+    top: 45px;
+}
+.atlas .studio article:hover .focusAction {
+    color: var(--blue);
+    border-color: var(--track);
+    background: var(--active);
+}
+.atlas .studio .focusAction:is(:hover, [aria-pressed='true']) {
+    color: white;
+    background: var(--action);
+    border-color: var(--action);
+}
+.atlas .studio .mapInspector {
+    border-radius: 16px;
+    box-shadow: var(--float);
+}
+.atlas .studio .mapInspector .drawerTitle {
+    background: var(--paper);
+}
+.atlas .studio .mapInspector .capacity {
+    background: var(--wash);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.atlas .studio .mapInspector .drawerActions .cds--btn--primary {
+    background: var(--action);
+}
+.atlas .studio .mapInspector .drawerActions .cds--btn--secondary {
+    background: var(--wash);
+    color: var(--ink);
+}
+.atlas .studio :is(.link, a, .drawerTitle small, .recordAmount strong) {
+    color: var(--blue);
+}
+.atlas .studio .stats {
+    background: var(--paper);
+    border-radius: 13px;
+}
+.atlas .studio .stats b {
+    font-size: 19px;
+    color: var(--ink);
+}
+.atlas .studio .stats span {
+    color: var(--muted);
+}
+.atlas .studio .stats > div {
+    padding: 14px 12px;
+}
+
+/* Map controls and coverage */
+.atlas .studio .maplibregl-canvas {
+    filter: none;
+}
+.atlas .studio .mapTop {
+    gap: 6px;
+}
+.atlas
+    .studio
+    .mapFrame
+    :is(
+        .segment,
+        .locate,
+        .measureToggle,
+        .openLocations,
+        .layers,
+        .expandMap,
+        .legend,
+        .zoom button,
+        .layerList,
+        .focusLabel,
+        .resultBar
+    ) {
+    color: var(--ink);
+    background-color: var(--paper);
+    box-shadow: var(--float);
+    border-radius: 10px;
+}
+.atlas .studio .viewTools {
+    gap: 7px;
+}
+.atlas .studio .segment {
+    padding: 4px;
+}
+.atlas .studio .segment button {
+    color: var(--muted);
+    font-weight: 500;
+    border-radius: 7px;
+}
+.atlas .studio .segment button[aria-pressed='true'],
+.atlas .studio .mapFrame :is(.measureToggle, .expandMap)[aria-pressed='true'] {
+    background: var(--action);
+    color: white;
+    box-shadow: 0 1px 3px #1146bc33;
+}
+.atlas .studio .mapFrame :is(.viewTools, .zoom, .segment) button:not([aria-pressed='true']):hover {
+    background: var(--active);
+    color: var(--blue);
+}
+.atlas .studio .mapFrame .legend {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 10px 13px;
+    gap: 6px 13px;
+}
+.atlas .studio .mapFrame .legend button {
+    color: inherit;
+}
+.atlas .studio .mapFrame .zoom button {
+    border-color: var(--line);
+}
+.atlas .studio .mapFrame .zoom button:nth-child(2) {
+    border-radius: 10px 10px 0 0;
+}
+.atlas .studio .mapFrame .zoom button:last-child {
+    border-radius: 0 0 10px 10px;
+}
+.atlas .studio .mapFrame .mapTotals {
+    background: var(--paper);
+    position: absolute;
+    bottom: 80px;
+    left: var(--gap);
+    display: flex;
+    box-shadow: var(--float);
+    border-radius: 14px;
+    pointer-events: auto;
+    padding: 8px;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+}
+.atlas .mapTotals button {
+    gap: 10px;
+    padding: 8px 16px;
+    text-align: left;
+    border-radius: 9px;
+    position: relative;
+    transition: background 0.15s;
+}
+.atlas .mapTotals button + button:before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    height: 36px;
+    width: 1px;
+    background: var(--line);
+}
+.atlas .mapTotals button:hover {
+    background: var(--wash);
+}
+.atlas .mapTotals button small {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+}
+.atlas .mapTotals button b {
+    font-size: 21px;
+    letter-spacing: -0.8px;
+    line-height: 1.25;
+    font-weight: 610;
+    color: var(--ink);
+}
+.atlas .mapTotals button:hover b {
+    color: var(--blue);
+}
+.atlas .mapTotals button em {
+    font-style: normal;
+    font-size: 12px;
+    letter-spacing: 0;
+    color: var(--muted);
+    font-weight: 450;
+}
+.atlas .mapTotals i {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, currentColor 10%, var(--paper));
+}
+.atlas .mapTotals .metric-sat i {
+    color: #00877e;
+}
+.atlas .mapTotals .metric-sppg i {
+    color: #8554dc;
+}
+.atlas .mapTotals .metric-check i {
+    color: #c76a11;
+}
+.atlas .coverageRing {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 46px;
+    flex: none;
+    color: var(--blue);
+}
+.atlas .coverageRing svg {
+    width: 100%;
+    display: block;
+    grid-area: 1/1;
+}
+.atlas .coverageRing strong {
+    grid-area: 1/1;
+    font-size: 12px;
+    font-weight: 630;
+    letter-spacing: -0.35px;
+    color: var(--ink);
+}
+.atlas .studio .mapFrame.zoomedIn .mapTotals {
+    display: none;
+}
+@container map-canvas (max-width: 815px) {
+    .atlas .mapTotals button {
+        padding: 6px 10px;
+    }
+    .atlas .mapTotals button i {
+        display: none;
+    }
+    .atlas .studio .mapFrame .mapTotals {
+        bottom: 98px;
+    }
+}
+@container map-canvas (max-width:580px) or (max-height:590px) {
+    .atlas .studio .mapFrame .mapTotals {
+        display: none;
+    }
+}
+@container map-canvas (max-width: 580px) {
+    .atlas .studio .mapFrame .legend {
+        padding: 7px 9px;
+        font-size: 10px;
+        gap: 5px 9px;
+    }
+}
+@container map-canvas (max-width: 650px) {
+    .atlas .studio .mapFrame .viewTools button span {
+        display: none;
+    }
+    .atlas .studio .viewTools {
+        gap: 5px;
+    }
+}
+@media (max-width: 760px) {
+    .atlas .studio .mapInspector {
+        border-radius: 16px 16px 0 0;
+    }
+    .atlas .studio .record {
+        padding: 10px 7px;
+    }
+    .atlas .studio .cross {
+        top: 38px;
+    }
+}
+
+/* Analytics, construction, and province overview */
+.atlas .networkReview {
+    background: var(--paper);
+    border-color: var(--line);
+    margin: 3px 0 15px;
+    padding: 14px;
+    color: var(--ink);
+}
+.atlas .networkTitle {
+    align-items: center;
+    justify-content: start;
+    gap: 12px;
+    flex-wrap: nowrap;
+    padding-block: 2px 8px;
+}
+.atlas .networkTitle .coverageRing {
+    width: 60px;
+    color: var(--blue);
+}
+.atlas .networkTitle .coverageRing strong {
+    font-size: 15px;
+}
+.atlas .networkTitle > div {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+.atlas .networkTitle > div b {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+}
+.atlas .networkTitle > div span {
+    color: var(--muted);
+    font-size: 11.5px;
+    order: 1;
+}
+.atlas .networkTitle > div strong {
+    font-size: 18px;
+    letter-spacing: -0.55px;
+}
+.atlas .networkReview .coverageBar {
+    height: 8px;
+    margin-bottom: 12px;
+}
+.atlas .networkReview .coverageItem {
+    padding: 5px 0;
+    font-size: 12px;
+}
+.atlas .networkReview :is(summary, .costLine b:last-child) {
+    color: var(--blue);
+}
+.atlas .networkReview :is(small, p, .coverageItem span:last-child) {
+    color: var(--muted);
+}
+.atlas .networkReview .costLine {
+    background: var(--wash);
+    border-radius: 9px;
+}
+.atlas .networkReview details {
+    border-color: var(--line);
+}
+.atlas .planFilter .groups {
+    gap: 4px;
+}
+.atlas .planFilter .groups button {
+    background: var(--paper);
+    border-radius: 9px;
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+.atlas .planFilter .groups button:is(:hover, [aria-pressed='true']) {
+    color: var(--blue);
+    background: var(--active);
+    border-color: var(--track);
+}
+.atlas .planFilter .groups :is(.track) {
+    background: var(--track);
+}
+.atlas .planFilter .subtotal,
+.atlas .investment {
+    background: var(--wash);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--ink);
+    padding: 14px;
+}
+.atlas .investment {
+    margin: 3px 0 14px;
+    font-size: 12px;
+    color: var(--muted);
+    background: linear-gradient(117deg, var(--active), var(--paper));
+}
+.atlas .investment strong {
+    display: block;
+    font-size: 23px;
+    letter-spacing: -0.8px;
+    color: var(--ink);
+    line-height: 1.4;
+}
+.atlas .investmentBar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0;
+}
+.atlas .investmentBar i {
+    min-width: 0;
+}
+.atlas .investment span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-right: 11px;
+}
+.atlas .investment span i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+.atlas .planFilter :is(.subtotal strong, h3) {
+    color: var(--ink);
+}
+.atlas .planFilter :is(.subtotal span, .subtotal small, .groups small, .investment small) {
+    color: var(--muted);
+}
+.atlas .report {
+    background: var(--wash);
+    color: var(--ink);
+    padding: clamp(18px, 3vw, 44px);
+}
+.atlas .report h1 {
+    font-weight: 625;
+    letter-spacing: -1px;
+    font-size: 28px;
+}
+.atlas .report :is(.card, .sources > div, .reportLinks button, .regionMetrics > div) {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    color: var(--ink);
+}
+.atlas .report .reportLinks button {
+    color: var(--blue);
+    border-radius: 9px;
+}
+.atlas .report :is(td, th) {
+    border-color: var(--line);
+}
+.atlas .report td {
+    color: var(--ink);
+    background: var(--paper);
+}
+.atlas .report th {
+    background: var(--wash);
+    color: var(--muted);
+    font-weight: 550;
+}
+.atlas .report tr:hover td {
+    background: var(--active);
+}
+.atlas .report :is(.link, a) {
+    color: var(--blue);
+}
+.atlas .report :is(small, p) {
+    color: var(--muted);
+}
+.atlas .regionMetrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.atlas .regionMetrics > div {
+    display: grid;
+    padding: 18px;
+    gap: 5px;
+}
+.atlas .regionMetrics b {
+    font-size: clamp(19px, 1.65vw, 29px);
+    letter-spacing: -0.75px;
+}
+
+.atlas .regionMetrics > div:last-child b {
+    color: var(--blue);
+}
+@media (max-width: 550px) {
+    .atlas .regionMetrics {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    .atlas .regionMetrics > div {
+        padding: 12px;
+    }
+}
+.atlas .studio .mapFrame .legend button:enabled:hover {
+    color: var(--blue);
+    text-decoration: underline;
+}
+.atlas .studio .mapFrame .legend button[aria-pressed='false'] {
+    opacity: 0.8;
+    text-decoration: line-through;
+}
+.atlas .legend button[aria-pressed='false'] i {
+    opacity: 0.35;
+}
+.atlas .studio .mapFrame .resultBar {
+    background: var(--paper);
+}
+.atlas .studio .resultBar :is(b, small, button, svg) {
+    color: var(--ink);
+}
+.atlas .studio .resultBar small {
+    color: var(--muted);
+}
+.atlas .studio .resultBar button:hover {
+    background: var(--active);
+}
+.atlas .studio .resultBar > svg,
+.atlas .planActions .reportTools {
+    color: var(--blue);
+}
+.atlas .studio .networkReview,
+.atlas .studio .investment {
+    margin: 12px 12px 2px;
+    background: linear-gradient(140deg, var(--active), var(--paper) 55%);
+}
+.atlas .studio .investment span {
+    font-size: 12px;
+}
+.atlas .coverageMode {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.atlas .coverageMode b {
+    font-weight: 550;
+}
+
+.atlas .coverageMode > div {
+    margin-left: auto;
+    background: var(--wash);
+    border: 1px solid var(--line);
+    display: flex;
+    padding: 2px;
+    border-radius: 7px;
+}
+.atlas .coverageMode button {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 5px;
+    color: var(--muted);
+}
+.atlas .coverageMode button[aria-pressed='true'] {
+    color: var(--blue);
+    background: var(--paper);
+    box-shadow: 0 1px 4px #182c431a;
+}
+.atlas .networkReview .coverageItem {
+    grid-template-columns: 1fr auto minmax(82px, auto);
+    gap: 3px;
+}
+.atlas .networkReview .coverageItem span:last-child {
+    grid-column: auto;
+}
+.atlas .coverageItem span:first-child {
+    white-space: normal;
+}
+.atlas .studio .serviceTrigger {
+    background: var(--paper);
+    border-color: var(--edge);
+    color: var(--ink);
+}
+.atlas .studio .serviceTrigger:is(:hover, [data-active='true'], [aria-expanded='true']) {
+    background: var(--active);
+    color: var(--blue);
+    border-color: var(--blue);
+}
+.atlas .studio .record .priority {
+    flex: none;
+}
+.atlas .studio article.selected {
+    background: transparent;
+}
+.atlas .phaseTimeline {
+    position: absolute;
+    bottom: 84px;
+    left: var(--gap);
+    max-width: calc(100% - 86px);
+    width: 390px;
+    padding: 14px 16px 8px;
+    pointer-events: auto;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--float);
+    border-radius: 14px;
+    font-size: 12px;
+}
+.atlas .phaseTimeline header,
+.atlas .phaseTimeline div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.atlas .phaseTimeline header span {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.atlas .phaseTimeline header button {
+    color: var(--blue);
+}
+.atlas .phaseTimeline header button:disabled {
+    display: none;
+}
+.atlas .phaseTimeline input {
+    display: block;
+    accent-color: var(--action);
+    cursor: ew-resize;
+    width: calc(100% - 30px);
+    margin: 7px auto 0;
+    height: 24px;
+}
+.atlas .phaseTimeline div button {
+    padding: 5px 6px;
+    color: var(--muted);
+    border-radius: 6px;
+    font-size: 12px;
+}
+.atlas .phaseTimeline div button:is(:hover, [aria-pressed='true']) {
+    background: var(--active);
+    color: var(--blue);
+}
+@container map-canvas (max-width:815px) {
+    .atlas .phaseTimeline {
+        bottom: 102px;
+    }
+}
+@container map-canvas (max-width:580px) {
+    .atlas .phaseTimeline {
+        bottom: 112px;
+        width: calc(100% - 65px);
+        max-width: 350px;
+        padding: 8px;
+    }
+    .atlas .phaseTimeline header span {
+        order: 3;
+        width: 100%;
+    }
+    .atlas .phaseTimeline div button {
+        padding: 5px 3px;
+    }
+}
+@container map-canvas (max-height:480px) {
+    .atlas .phaseTimeline {
+        display: none;
+    }
+}
+@container map-canvas (max-width:580px) and (min-height:660px) {
+    .atlas .studio .mapFrame:not(.zoomedIn) .mapTotals {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        top: 66px;
+        bottom: auto;
+        width: min(360px, calc(100% - 2 * var(--gap)));
+        padding: 5px;
+    }
+    .atlas .mapTotals button {
+        padding: 6px;
+        gap: 6px;
+    }
+    .atlas .mapTotals button + button:before {
+        display: none;
+    }
+    .atlas .mapTotals button i {
+        display: grid;
+        width: 28px;
+        height: 28px;
+    }
+    .atlas .mapTotals button b {
+        font-size: 16px;
+    }
+    .atlas .mapTotals button small {
+        font-size: 11px;
+    }
+    .atlas .mapTotals .coverageRing {
+        width: 32px;
+    }
+    .atlas .mapTotals .coverageRing strong {
+        font-size: 10px;
+    }
+}
+
+/* Shared surfaces in the map, tabular view and settings. */
+.atlas.theme-dark {
+    --cds-text-primary: var(--ink);
+    --cds-text-secondary: var(--muted);
+    --cds-icon-primary: var(--ink);
+    --cds-icon-secondary: var(--muted);
+    --cds-focus: var(--blue);
+    --cds-border-strong: var(--muted);
+    --cds-field: var(--wash);
+    --cds-layer: var(--paper);
+    scrollbar-color: var(--edge) transparent;
+}
+.theme-dark
+    :is(
+        .mobileNav,
+        .drawer,
+        .drawerTitle,
+        .drawerActions,
+        .settingsBody,
+        .locationTable,
+        .tableSheet,
+        .tableBody,
+        .tableBody td,
+        .serviceMenu[open],
+        .mapTip,
+        .freightRows button,
+        .measurePanel,
+        .toolHeader,
+        .stats > div
+    ) {
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--line);
+}
+.theme-dark
+    .studio
+    :is(
+        .measurePanel,
+        .mapTip,
+        .focusLabel,
+        .layerList,
+        .serviceMenu[open],
+        .directorySummary section,
+        .freightRows button,
+        .networkReview
+    ) {
+    color: var(--ink);
+    border-color: var(--line);
+    background: var(--paper);
+}
+.theme-dark .locationTable :is(h2, td, button, input),
+.theme-dark .serviceMenu button,
+.theme-dark .mapTip b,
+.theme-dark .mapTip strong,
+.theme-dark .freightRows button b,
+.theme-dark .directorySummary dd {
+    color: var(--ink);
+}
+.theme-dark .locationTable :is(th, .tableSearch, .tableFocus),
+.theme-dark
+    .studio
+    :is(
+        .measureValues,
+        .measurePanel button,
+        .detailTabs button span,
+        .mapInspector button.source,
+        .chips button,
+        .focusLabel button,
+        .resultBar button,
+        .shippingFilter button
+    ),
+.theme-dark .drawer :is(.cds--text-input, .profilePicker, .cds--btn--secondary, .settingsMore) {
+    color: var(--ink);
+    background: var(--wash);
+    border-color: var(--line);
+}
+.theme-dark .locationTable :is(.tableSearch input, table, footer) {
+    background: transparent;
+}
+.theme-dark .locationTable :is(h2 small, tr:hover td, tr.current td, button:hover:not(:disabled)),
+.theme-dark
+    .studio
+    :is(
+        .serviceMenu button[aria-pressed='true'],
+        .serviceMenu button:enabled:hover,
+        .shippingFilter button[aria-pressed='true']
+    ),
+.theme-dark .profilePicker button[aria-pressed='true'],
+.theme-dark .top .actions button:not(.export):hover {
+    background: var(--active);
+    color: var(--blue);
+}
+.theme-dark
+    .studio
+    :is(
+        .serviceMenu small,
+        .serviceMenu h4,
+        .measurePanel p,
+        .measurePanel details,
+        .measureValues span,
+        .measureValues small,
+        .measureStops small,
+        .drawer .place,
+        .drawer .capacity small,
+        .drawer .detailTabs button[aria-pressed='false'],
+        dt,
+        dd span,
+        .freightFacts span,
+        .freightFacts small,
+        .freightRows small,
+        .mapTip small,
+        .mapTip p
+    ),
+.theme-dark .locationTable :is(td:first-child small, footer span, .tableSearch input::placeholder) {
+    color: var(--muted);
+}
+.theme-dark .studio .record .priority {
+    background: #163e3d;
+    color: #7edbce;
+}
+.theme-dark .studio .record .priority.urgent {
+    background: #492635;
+    color: #ffa3a4;
+}
+.theme-dark .studio .record .priority.high {
+    background: #492e1e;
+    color: #ffb788;
+}
+.theme-dark .studio .record .priority.medium {
+    background: #40351f;
+    color: #f3d68d;
+}
+.theme-dark .studio :is(.measureValues b, .measurePanel summary, .directorySummary dd b),
+.theme-dark .locationTable td:first-child button,
+.theme-dark .drawer .link,
+.theme-dark .serviceMenu button svg {
+    color: var(--blue);
+}
+.theme-dark .studio .mapFrame .credit {
+    background: var(--paper);
+    color: var(--muted);
+}
+.theme-dark select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath stroke='%23bdc9df' fill='none' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-size: 12px 8px;
+}
+
+.theme-dark .mapTotals .metric-sat i {
+    color: #43d7c3;
+}
+.theme-dark .mapTotals .metric-sppg i {
+    color: #bc98ff;
+}
+.theme-dark .mapTotals .metric-check i {
+    color: #ffba74;
+}
+.atlas .report .reportOpen {
+    color: var(--blue);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 14px;
+    background: var(--paper);
+    gap: 10px;
+}
+.atlas .report .reportOpen:hover {
+    background: var(--active);
+}
+.atlas .regionMetrics small {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 500;
+}
+.atlas .regionMetrics small svg {
+    color: var(--blue);
+    flex: none;
+}
+.atlas .regionMetrics > div:nth-child(3) :is(b, svg) {
+    color: #b15900;
+}
+.theme-dark .regionMetrics > div:nth-child(3) :is(b, svg) {
+    color: #ffbc7a;
+}
+.atlas .regionMetrics > div {
+    background: linear-gradient(
+        115deg,
+        var(--paper) 65%,
+        color-mix(in srgb, var(--active) 65%, var(--paper))
+    );
+}
+.atlas .reportPlots {
+    display: grid;
+    grid-template-columns: 1.18fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+}
+.atlas .reportPlots .card {
+    padding: 18px 20px;
+    min-width: 0;
+}
+.atlas .reportPlots header {
+    margin: 0 0 12px;
+    flex-wrap: wrap;
+}
+.atlas .reportPlots h2,
+.atlas .regionHeading {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.36px;
+}
+.atlas .regionHeading {
+    margin-bottom: 12px;
+}
+.atlas .rankLink {
+    display: grid;
+    grid-template-columns: minmax(135px, 1fr) 1.25fr 65px 16px;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    font-size: 13px;
+    min-height: 34px;
+}
+.atlas .rankLink b {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    font-weight: 530;
+}
+.atlas .rankLink i {
+    display: block;
+    height: 8px;
+    border-radius: 6px;
+    background: var(--track);
+}
+.atlas .rankLink i i {
+    background: var(--action);
+}
+.atlas .rankLink svg {
+    color: var(--muted);
+}
+.atlas .rankLink:hover {
+    color: var(--blue);
+}
+.atlas .rankLink:hover i i {
+    background: #6595ff;
+}
+.atlas .planPlot {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 18px;
+    min-height: 170px;
+}
+.atlas .planDonut {
+    display: grid;
+    place-items: center;
+    width: min(38%, 162px);
+    flex: none;
+}
+.atlas .planDonut svg,
+.atlas .planDonut b {
+    grid-area: 1/1;
+    width: 100%;
+}
+.atlas .planDonut b {
+    font-size: clamp(17px, 1.65vw, 25px);
+    font-weight: 600;
+    text-align: center;
+    letter-spacing: -0.45px;
+}
+.atlas .planDonut small {
+    display: block;
+    font-size: 12px;
+    font-weight: 450;
+    letter-spacing: 0;
+}
+.atlas .planPlot dl {
+    min-width: 43%;
+    margin: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+.atlas .planPlot dl > div {
+    padding: 0;
+    border: 0;
+}
+.atlas .planPlot dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.atlas .planPlot dt i {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+.atlas .planPlot dd {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.atlas .planPlot dd span {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 450;
+}
+.atlas .report .sources b {
+    color: var(--ink);
+}
+@media (max-width: 970px) {
+    .atlas .reportPlots {
+        grid-template-columns: 1fr;
+    }
+    .atlas .reportPlots .card {
+        padding: 14px;
+    }
+    .atlas .regionMetrics {
+        grid-template-columns: 1fr 1fr;
+    }
+    .atlas .planPlot {
+        min-height: 142px;
+    }
+}
+@media (max-width: 520px) {
+    .atlas .rankLink {
+        grid-template-columns: minmax(116px, 1.6fr) 1fr 48px 12px;
+        gap: 6px;
+        font-size: 12px;
+        min-height: 42px;
+    }
+    .atlas .reportTitle {
+        align-items: start;
+        flex-direction: column;
+    }
+    .atlas .reportPlots .coverageMode h2 {
+        font-size: 14px;
+    }
+    .atlas .planPlot dd {
+        font-size: 13px;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .atlas .planPlot {
+        justify-content: space-between;
+    }
+    .atlas .regionMetrics small {
+        font-size: 12px;
+    }
+    .atlas .regionMetrics b {
+        font-size: 17px;
+    }
+}
+.atlas.theme-dark dialog:has(.settingsBody) .drawerActions :is(button:first-child, button:disabled) {
+    color: var(--muted);
+    background: var(--wash);
+}
+.atlas .studio .drawer .detailTabs button:hover,
+.atlas .studio .tabs button:hover {
+    background: var(--active);
+    color: var(--blue);
+}
+.atlas .studio .detailTabs small {
+    background: var(--track);
+    color: var(--ink);
+    border-radius: 5px;
+}
+.atlas .studio .record .line > span:not(.priority) {
+    color: var(--muted);
+}
+.atlas .top nav a[aria-current]:hover {
+    background: var(--active);
+    color: var(--blue);
+}
+.atlas .studio .mapFrame .legend button[aria-pressed='true'] {
+    color: var(--ink);
+}
+.atlas .studio .mapFrame .legend button:hover:enabled {
+    color: var(--blue);
+}
+.atlas.theme-dark .layerList {
+    --cds-icon-inverse: var(--paper);
+    --cds-text-inverse: var(--paper);
+}
+.atlas .studio .layerList .cds--checkbox:checked + .cds--checkbox-label:before {
+    background-color: var(--action);
+    border-color: var(--action);
+}
+.atlas .studio .layerList .cds--checkbox:checked + .cds--checkbox-label:after {
+    border-color: white;
+}
+.atlas .studio .mapFrame .phaseTimeline,
+.atlas .studio .mapFrame .mapTotals {
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(14px);
+}
+.atlas .phaseTimeline input {
+    background: none;
+}
+.atlas .phaseTimeline input::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 6px;
+    background: linear-gradient(to right, var(--action) var(--progress), var(--track) var(--progress));
+}
+.atlas .phaseRegion {
+    color: var(--blue);
+    font-weight: 550;
+    margin-bottom: 9px;
+    gap: 6px;
+}
+.atlas .phaseRegion:hover {
+    text-decoration: underline;
+}
+.atlas .studio .shippingFilter {
+    background: var(--wash);
+    border: 1px solid var(--line);
+}
+.atlas .studio .shippingFilter button[aria-pressed='true'] {
+    background: var(--active);
+    color: var(--blue);
+}
+.atlas .studio .mapFrame .mapTotals:has(button:focus-visible) {
+    outline: 1px solid var(--blue);
+}
+.atlas .phaseTimeline div button:focus-visible,
+.atlas .mapTotals button:focus-visible,
+.atlas .legend button:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+}
+.atlas .phaseTimeline input::-webkit-slider-thumb {
+    margin-top: -5px;
+}
+.atlas .studio .planFilter .groups {
+    margin-inline: 12px;
+}
+.atlas .networkReview .coverageItem {
+    column-gap: 7px;
+}
+@container (max-width:285px) {
+    .atlas .networkReview .coverageItem {
+        grid-template-columns: 1fr auto;
+        gap: 0 5px;
+    }
+    .atlas .networkReview .coverageItem span:last-child {
+        grid-column: 2;
+    }
+}

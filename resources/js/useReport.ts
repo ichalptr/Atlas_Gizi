@@ -29,7 +29,7 @@ const initial: ReportState = {
 };
 
 // The unit of investment is the kitchen. A matching school or supplier includes its entire kitchen once.
-function scope(data: Data, kab: string, kec: string, text: string, type: string) {
+function scope(data: Data, kab: string, kec: string, text: string) {
     const q = text.trim().toLowerCase();
     const exact = /^[bks]\d+$/.test(q);
     const members = new Set(
@@ -40,12 +40,7 @@ function scope(data: Data, kab: string, kec: string, text: string, type: string)
             : [],
     );
     return data.list.filter((r) => {
-        if (
-            (kab && r.kab !== kab) ||
-            (kec && r.kec !== kec) ||
-            (type === 'shared' ? !r.shared : type && r.type !== type)
-        )
-            return false;
+        if ((kab && r.kab !== kab) || (kec && r.kec !== kec)) return false;
         if (!q) return true;
         const codes = [code(r), r.transfer, r.source, ...(r.replaced || [])];
         return exact
@@ -53,6 +48,15 @@ function scope(data: Data, kab: string, kec: string, text: string, type: string)
             : [r.kab, r.kec, r.name, ...codes].join(' ').toLowerCase().includes(q) ||
                   r.members.some((id) => members.has(id));
     });
+}
+export function matchesKitchen(r: Kitchen, type: string): boolean {
+    if (type === 'shared') return !!r.shared;
+    if (type === 'cross') return !!r.shared?.origins?.some((o) => o.source !== r.source);
+    if (type === 'survey' || type === 'access') {
+        const pending = r.type === 'sat' && (r.checkAccess ?? r.mode === 'Cek akses');
+        return pending && (type === 'access' || !!r.shared);
+    }
+    return !type || r.type === type;
 }
 const inPhase = (r: Kitchen, phase: number, through: boolean) =>
     !phase || (through ? r.phase <= phase : r.phase === phase);
@@ -77,12 +81,18 @@ export function useReport(
         if (logistics) setShipping('all');
     };
     const service = logistics ? 'sat' : type;
+    const area = useMemo(() => scope(data, kab, kec, query), [data, kab, kec, query]);
+    const choices = useMemo(
+        () => area.filter((r) => inPhase(r, phase, through)),
+        [area, phase, through],
+    );
     const base = useMemo(
         () =>
-            scope(data, kab, kec, query, service).filter(
-                (r) => access === 'all' || (access === 'priced' ? r.monthly != null : r.monthly == null),
+            area.filter(
+                (r) => matchesKitchen(r, service) &&
+                    (access === 'all' || (access === 'priced' ? r.monthly != null : r.monthly == null)),
             ),
-        [data, kab, kec, query, service, access],
+        [area, service, access],
     );
     const rows = useMemo(() => base.filter((r) => inPhase(r, phase, through)), [base, phase, through]);
     const filterKey = JSON.stringify([kab, kec, query, service, phase, through, logistics, access]);
@@ -119,6 +129,7 @@ export function useReport(
         state,
         filter,
         clear,
+        choices,
         rows,
         groups,
         result,

@@ -54,6 +54,18 @@ function rankPriorities(base,weights){
  });
  return ranked;
 }
+function rankNetwork(base,weights){
+ const ranked=rankPriorities(base,weights);
+ const byCode=new Map(ranked.map(p=>[p.r.code,p]));
+ // A supplier has to open by the first phase of a dependent satellite.
+ for(const p of ranked){
+  const supplier=byCode.get(p.r.source);
+  if(supplier&&p.score!=null&&supplier.score!=null&&supplier.score<p.score){
+   Object.assign(supplier,{score:p.score,level:p.level,rank:p.rank,followsSatellite:true});
+  }
+ }
+ return ranked.sort((a,b)=>(b.score??-1)-(a.score??-1)||Number(a.r.type==='sat')-Number(b.r.type==='sat'));
+}
 function setPriorities(run,weights){
  const ranked=rankPriorities(priorityBase(run.selected),weights);
  for(const {r,...result} of ranked)r.priority=result;

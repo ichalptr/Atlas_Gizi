@@ -1,0 +1,233 @@
+.studio .measureToggle {
+    height: 40px;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 14px;
+    border-radius: 11px;
+    box-shadow: var(--float);
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 13px;
+    background: white;
+}
+.studio .measureToggle:hover {
+    background: #edf7f7;
+}
+.studio .measureToggle[aria-pressed='true'] {
+    background: var(--accent);
+    color: white;
+}
+.studio .measurePanel {
+    position: absolute;
+    bottom: 78px;
+    left: var(--gap);
+    width: min(368px, calc(100% - 68px));
+    max-height: calc(100% - 148px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: white;
+    border-radius: 14px;
+    box-shadow: var(--float);
+    color: var(--ink);
+    padding: 10px 14px 12px;
+    font-size: 13px;
+    line-height: 1.4;
+    pointer-events: auto;
+    font-variant-numeric: tabular-nums;
+}
+.measurePanel header,
+.measureStops > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.measurePanel header > svg {
+    color: var(--accent);
+}
+.measurePanel header strong {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 600;
+}
+.measurePanel header button {
+    justify-content: center;
+    color: #365873;
+    border-radius: 7px;
+    width: 30px;
+    height: 30px;
+    background: #f1f5f8;
+}
+.measurePanel header button:hover {
+    background: #dfecee;
+    color: #00675f;
+}
+.measurePanel p {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #50657a;
+}
+.measureStops {
+    display: grid;
+    gap: 5px;
+    margin-top: 8px;
+}
+.measureStops b {
+    background: #0b293f;
+    color: white;
+    flex: 0 0 19px;
+    line-height: 19px;
+    text-align: center;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+}
+.measureStops div + div b {
+    background: #1260d9;
+}
+.measureStops span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.measureStops small {
+    color: #925600;
+    white-space: nowrap;
+    font-size: 11px;
+}
+.measureStops em {
+    color: #46637b;
+}
+.measureValues {
+    display: grid;
+    grid-template-columns: 1fr 1.08fr 1.12fr;
+    padding: 10px 0;
+    margin-top: 10px;
+    background: #f1f6fa;
+    border-radius: 9px;
+    text-align: center;
+}
+.measureValues div + div {
+    border-left: 1px solid #d7e4ed;
+}
+.measureValues span {
+    font-size: 11.5px;
+    color: #415d71;
+}
+.measureValues div:not(:last-child) span::before {
+    content: '';
+    display: inline-block;
+    vertical-align: middle;
+    width: 13px;
+    border-top: 2px dashed #46576b;
+    margin-right: 4px;
+}
+.measureValues div:nth-child(2) span::before {
+    border-top: 3px solid #1260d9;
+}
+.measureValues strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    margin-top: 4px;
+}
+.measureValues div:nth-child(2) strong {
+    color: #105dcf;
+}
+.measureValues div:nth-child(3) strong {
+    color: #006f69;
+}
+.measurePanel details {
+    margin-top: 8px;
+}
+.measurePanel summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: #385975;
+}
+.measureBreakdown {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    padding: 8px 0;
+    margin-top: 8px;
+    border-block: 1px solid var(--line);
+    font-size: 12px;
+}
+.measureBreakdown > :nth-child(even) {
+    text-align: right;
+}
+.measurePanel details p {
+    font-size: 12px;
+}
+.measurePanel .measureWarning {
+    color: #8c4e00;
+}
+.measurePanel .measureWarning button {
+    display: inline;
+    color: var(--blue);
+    text-decoration: underline;
+}
+@container map-canvas (max-width: 830px) {
+    .studio .measureToggle {
+        width: 38px;
+        padding: 0;
+    }
+    .studio .measureToggle span {
+        display: none;
+    }
+}
+@container map-canvas (max-width: 740px) or (max-height: 520px) {
+    .studio .measurePanel {
+        bottom: 27px;
+        max-height: calc(100% - 98px);
+    }
+    .studio .measurePanel + .legend {
+        display: none;
+    }
+}
+@container map-canvas (max-width: 465px) {
+    .studio .measureToggle {
+        width: 32px;
+    }
+    .studio .measurePanel {
+        padding: 8px 10px 10px;
+        left: 9px;
+        width: calc(100% - 62px);
+    }
+    .measurePanel header {
+        gap: 4px;
+    }
+    .measurePanel header strong {
+        font-size: 14px;
+    }
+    .measureValues strong {
+        font-size: 14px;
+    }
+    .measureValues span {
+        font-size: 11px;
+    }
+}
+@container map-canvas (max-width: 380px) {
+    .studio .measureToggle {
+        position: absolute;
+        top: 47px;
+        right: 0;
+        height: 34px;
+    }
+}
+@container map-canvas (max-width: 329px) {
+    .studio .measureToggle {
+        position: static;
+        height: 40px;
+    }
+    .studio .measurePanel {
+        max-height: calc(100% - 128px);
+    }
+}
+@container map-canvas (max-height: 420px) {
+    .measurePanel:has(.measureValues) .measureStops {
+        display: none;
+    }
+}

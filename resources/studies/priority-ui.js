@@ -22,8 +22,9 @@ function priorityInfo(r){
  indicators.map((name,i)=>'<div class="point-line"><div>'+name+'<small>'+values[i]+' · persentil '+pointsFmt(p.percentiles[i])+' × '+pointsFmt(100*shares[i])+'%</small></div><b>'+pointsFmt(p.points[i])+' poin</b></div>').join('')+'</div>';
 }
 function openWeights(){
- const base=priorityBase(run.selected);
- const local=new Set(geoRows.selected);
+ const rows=workspace.network?networkPriorityRows():run.selected;
+ const base=priorityBase(rows);
+ const local=new Set(workspace.network?rows.filter(regionMatch):geoRows.selected);
  const formFields=indicators.map((label,i)=>
   '<label class="weight-line"><span>'+label+'<output id="share'+i+'"></output></span>'+
   '<input type="range" min="0" max="100" step="1" name="weight'+i+'" aria-label="'+label+'"></label>').join('');
@@ -32,7 +33,7 @@ function openWeights(){
   '<button type="button" data-profile="'+name+'">'+name+'</button>').join('')+'</div>'+
   '<p class="details">Pilih contoh atau geser tiap bobot. Persentase disesuaikan otomatis hingga total 100%. Nol menonaktifkan indikator.</p>'+
   formFields+'<div class="weight-preview" id="weightPreview" aria-live="polite"></div>'+
-  '<p class="details">Jarak ke SPPG mengukur kesenjangan layanan langsung, terpisah dari jarak pasok SPPG. Jarak garis lurus belum menunjukkan akses jalan. Data ekonomi belum tersedia.</p>'+
+  '<p class="details">Jarak ke SPPG memakai acuan terdekat di pulau yang sama. Lokasi tanpa acuan perlu verifikasi. Garis lurus belum menunjukkan akses jalan.</p>'+
   '<div class="modal-actions"><button type="submit" class="primary">Terapkan bobot</button><button type="button" data-close class="ghost">Batal</button></div></form>');
  const form=$('weightForm'),sliders=[...form.querySelectorAll('input')];
  const read=()=>sliders.map(el=>Number(el.value));
@@ -47,7 +48,7 @@ function openWeights(){
   for(const btn of form.querySelectorAll('[data-profile]'))btn.setAttribute('aria-pressed',btn.dataset.profile===profileName(draft));
   form.querySelector('[type=submit]').disabled=!ok;
   if(!ok){$('weightPreview').textContent='Aktifkan minimal satu indikator.';return}
-  const best=rankPriorities(base,draft).filter(p=>p.rank&&local.has(p.r)).slice(0,3);
+  const best=(workspace.network?rankNetwork:rankPriorities)(base,draft).filter(p=>p.rank&&local.has(p.r)).slice(0,3);
   $('weightPreview').innerHTML='<b>Pratinjau · '+esc(geoKec||geoKab||'Seluruh NTT')+'</b>'+
    (best.length?best.map(p=>'<div><span>'+p.r.code+' · '+esc(p.r.host.name)+'</span><strong>'+pointsFmt(p.score)+'</strong></div>').join(''):'<p>Belum ada klaster yang bisa diberi peringkat.</p>');
  }
@@ -61,6 +62,7 @@ function openWeights(){
   weights=read();
   try{planStorage.setItem(priorityKey,JSON.stringify(weights))}catch{}
   $dlg.close();geoFocus='';geoPair=null;
+  if(networkEditor)return;
   if(page==='map'){tab='clusters';$('search').value='';$('directoryList').scrollTop=0}
   priorityFilter='';
   run=locationPlan(d,budgetOptions,weights,DB.freightAccess,getRoads());renderRegional();

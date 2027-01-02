@@ -14,7 +14,7 @@
 <button data-page="sources" class="nav"><i data-i="database"></i><span>Sumber<span class="long"> data</span></span></button>
 </nav>
 <div class="tools">
-<button type="button" id="planLibrary" class="smallbtn" title="Rencana tersimpan" aria-label="Rencana tersimpan"><i data-i="grid"></i><span>Rencana</span></button>
+<button type="button" id="planLibrary" class="smallbtn" title="Terapkan perubahan" aria-label="Terapkan perubahan"><i data-i="grid"></i><span>Terapkan</span></button>
 <button id="settings" class="smallbtn" title="Pengaturan simulasi" aria-label="Pengaturan simulasi" aria-expanded="false"><i data-i="adjust"></i><span>Pengaturan</span></button>
 
 <button id="exportMenu" class="primary" title="Ekspor data" aria-label="Ekspor data"><i data-i="download"></i><span>Ekspor</span></button>
